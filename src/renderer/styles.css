@@ -69,3 +69,9 @@ svg.curves text { font-size: 11px; fill: var(--muted); }
 .card select, .card input[type="text"] { max-width: 100%; }
 nav { flex-wrap: wrap; column-gap: 10px !important; }
 nav button { min-width: 0; }
+
+#sub:not(:empty) { margin-bottom: 8px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; }
+.dot.bien { background: #16a34a; }
+.dot.aviso { background: #f59e0b; }
+.dot.mal { background: #dc2626; }

@@ -34,7 +34,21 @@ const stat = (title, value, detail) =>
 
 const gb = (bytes) => (bytes / 1024 ** 3).toFixed(1);
 
+// Cada pestaña agrupa varias pantallas.
+const GROUPS = {
+  home: [['home', 'Resumen'], ['history', 'Historial'], ['diary', 'Diario'], ['startup', 'Arranque']],
+  optimize: [['optimize', 'Ajustes'], ['profiles', 'Perfiles'], ['clean', 'Limpiar'], ['eco', 'Ahorro'], ['bios', 'BIOS']],
+  games: [['games', 'Juegos']],
+  gpu: [['gpu', 'Ajustar'], ['lab', 'Laboratorio'], ['tools', 'Herramientas']],
+  measure: [['measure', 'Pruebas'], ['duel', 'Duelo']],
+};
+
 const views = {
+  history: () => historyView(),
+  diary: () => diaryView(),
+  startup: () => startupView(),
+  games: () => gamesView(),
+  duel: () => duelView(),
   eco: () => ecoView(),
   tools: () => toolsView(),
   lab: () => labView(),
@@ -60,6 +74,7 @@ const views = {
         temp,
         stat('Memoria', `${gb(state.ramTotal - state.ramFree)} GB`, `en uso de ${gb(state.ramTotal)} GB`),
         stat('Procesador', state.cpu.split(' with ')[0], 'Tu CPU')),
+      ...checkupSection(),
       h('h2', { textContent: 'Salud del equipo' }),
       health,
       h('h2', { textContent: 'Accesos rápidos' }),
@@ -76,7 +91,7 @@ const views = {
   async optimize() {
     const [list, explain] = await Promise.all([api.tweaks(), api.explain()]);
     const categories = [...new Set(list.map((t) => t.category))];
-    return [impactLegend(), await gamesSection(), categories.flatMap((category) => [
+    return [impactLegend(), categories.flatMap((category) => [
       h('h2', { textContent: category }),
       h('div', { className: 'card' }, list.filter((t) => t.category === category).map((t) => {
         const locked = t.admin && !state.isAdmin;
@@ -209,9 +224,12 @@ const views = {
 async function show(name) {
   current = name;
   clearInterval(timer);
+  const [group, screens] = Object.entries(GROUPS).find(([, list]) => list.some(([id]) => id === name));
   for (const b of document.querySelectorAll('nav button')) {
-    b.toggleAttribute('aria-current', b.dataset.view === name);
+    b.toggleAttribute('aria-current', b.dataset.group === group);
   }
+  document.getElementById('sub').replaceChildren(...(screens.length > 1 ? screens.map(([id, label]) =>
+    h('button', { className: id === name ? 'primary' : 'ghost', textContent: label, onclick: () => show(id) })) : []));
   await guard(async () => {
     const content = await views[name]();
     if (current !== name) return;
@@ -228,6 +246,6 @@ guard(async () => {
   const admin = document.getElementById('admin');
   admin.hidden = state.isAdmin;
   admin.onclick = () => guard(() => api.elevate());
-  for (const b of document.querySelectorAll('nav button')) b.onclick = () => show(b.dataset.view);
+  for (const b of document.querySelectorAll('nav button')) b.onclick = () => show(GROUPS[b.dataset.group][0][0]);
   await show('home');
 });

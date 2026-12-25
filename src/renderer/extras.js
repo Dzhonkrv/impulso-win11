@@ -34,8 +34,8 @@ async function gamesSection() {
     h('div', { className: 'card' },
       h('p', { className: 'muted', textContent: 'Obliga a un juego a usar la RTX en lugar de la gráfica integrada.' }),
       games.map((g) => line(g.name, `${g.dedicated ? 'Usa la gráfica dedicada' : 'Usa la integrada'} · ${g.path}`,
-        button('Quitar', async () => { await api.gamesRemove(g.path); await show('optimize'); }, 'ghost'))),
-      button('Añadir juego', async () => { if (await api.gamesAdd()) await show('optimize'); })),
+        button('Quitar', async () => { await api.gamesRemove(g.path); await show('games'); }, 'ghost'))),
+      button('Añadir juego', async () => { if (await api.gamesAdd()) await show('games'); })),
   ];
 }
 

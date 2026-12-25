@@ -14,19 +14,17 @@
     </div>
     <h1 id="hello">Hola</h1>
     <nav id="nav">
-      <button data-view="home"><span>🏠</span>Inicio</button>
-      <button data-view="optimize"><span>⚡</span>Optimizar</button>
-      <button data-view="profiles"><span>✨</span>Perfiles</button>
-      <button data-view="gpu"><span>🎛️</span>Gráfica</button>
-      <button data-view="measure"><span>📊</span>Medir</button>
-      <button data-view="clean"><span>🧹</span>Limpiar</button>
-      <button data-view="bios"><span>🧬</span>BIOS</button>
-      <button data-view="lab"><span>🧪</span>Laboratorio</button>
-      <button data-view="eco"><span>🌱</span>Ahorro</button>
-      <button data-view="tools"><span>🧰</span>Herramientas</button>
+      <button data-group="home"><span>🏠</span>Inicio</button>
+      <button data-group="optimize"><span>⚡</span>Optimizar</button>
+      <button data-group="games"><span>🎮</span>Juegos</button>
+      <button data-group="gpu"><span>🎛️</span>Gráfica</button>
+      <button data-group="measure"><span>📊</span>Medir</button>
     </nav>
   </header>
-  <main id="view"></main>
+  <main>
+    <div id="sub"></div>
+    <div id="view"></div>
+  </main>
   <div id="toast" role="status" hidden></div>
   <script src="gpu-test.js"></script>
   <script src="measure.js"></script>
@@ -34,6 +32,7 @@
   <script src="guide.js"></script>
   <script src="lab.js"></script>
   <script src="tools.js"></script>
+  <script src="features.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

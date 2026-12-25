@@ -48,7 +48,19 @@ La lógica tiene pruebas automáticas (`npm test`). Las pantallas y algunas medi
 comprobado en un solo PC con RTX 3050; varias funciones que requieren administrador no se han
 verificado a fondo. Ver [el informe](docs/investigacion/plan.md).
 
+## Nuevo en 1.4
+
+- **Cinco pestañas:** Inicio, Optimizar, Juegos, Gráfica y Medir.
+- **Revisión del PC:** memoria, pantalla, límite de potencia, Resizable BAR y disco, con semáforo.
+- **Historial:** deshace cambios de ajustes y de gráfica. La limpieza de archivos no se puede deshacer.
+- **Perfil automático por juego:** requiere administrador y Impulso abierto.
+- **Bandeja y arranque con Windows:** apagado de fábrica.
+- **Duelo de perfiles:** tres capturas de cada uno; solo hay ganador si la diferencia supera el margen de error.
+- **Diario del PC:** prueba corta para ver si rindes menos. No asegura la causa.
+
 ## Quitar Impulso
+
+Si activaste «Abrir Impulso con Windows», apágalo antes: así se quita la tarea programada. La copia queda en `Archivos de programa\Impulso` si la estabas usando.
 Es portable: no instala nada. Antes de borrar el `.exe`, deshaz lo que hayas cambiado:
 1. **Optimizar** y **Perfiles:** apaga los ajustes o usa el botón de deshacer.
 2. **Gráfica:** pulsa **Volver a fábrica**.

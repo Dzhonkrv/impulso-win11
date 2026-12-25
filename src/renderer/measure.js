@@ -97,7 +97,7 @@ async function measureView() {
 }
 
 window.impulso.onProgress(() => {
-  if (document.querySelector('nav [data-view=measure]').hasAttribute('aria-current')) show('measure');
+  if (current === 'measure' || current === 'duel') show(current);
 });
 
 const CAPTURE_METRICS = [['fps', 'FPS medio'], ['low1', '1 % bajo'], ['low01', '0,1 % bajo'], ['stutters', 'Tirones']];

@@ -1,6 +1,6 @@
 {
   "name": "impulso-win11",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Optimiza Windows 11 y ajusta tu gráfica NVIDIA con una interfaz sencilla.",
   "main": "src/main.js",
   "scripts": {

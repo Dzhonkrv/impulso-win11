@@ -36,35 +36,35 @@ function createCapture({ exeDir, isAdmin, file, notify }) {
       .map((p) => ({ pid: p.Id, name: p.ProcessName, title: p.MainWindowTitle }));
   }
 
-  async function run(pid, label) {
+  async function run(pid, label, { seconds, keep }) {
     const output = path.join(os.tmpdir(), `impulso-captura-${process.pid}.csv`);
-    const args = captureArgs({ pid, seconds: SECONDS, output });
+    const args = captureArgs({ pid, seconds, output });
     fs.rmSync(output, { force: true });
     for (let left = COUNTDOWN; left > 0 && !cancelled; left--) {
       update({ waiting: left });
       await new Promise((r) => setTimeout(r, 1000));
     }
     if (cancelled) return null;
-    update({ recording: SECONDS });
+    update({ recording: seconds });
     await presentmon(args);
     if (cancelled) return null;
     let text = '';
     try { text = fs.readFileSync(output, 'utf8'); } catch { /* sin fotogramas no hay archivo */ }
     fs.rmSync(output, { force: true });
     const result = { id: Date.now(), label: safeLabel(label), date: new Date().toISOString(), ...gameStats(text ? parseCsv(text) : []) };
-    save([result, ...history()]);
+    if (keep) save([result, ...history()]);
     return result;
   }
 
   return {
     processes,
-    async start(pid, label) {
+    async start(pid, label, { seconds = SECONDS, keep = true } = {}) {
       if (phase) throw new Error('Ya hay una captura en curso');
       if (!isAdmin()) throw new Error('Para capturar un juego abre Impulso como administrador');
       if (!fs.existsSync(exe)) throw new Error('Falta PresentMon. En la carpeta del proyecto ejecuta: npm run presentmon');
       cancelled = false;
       update({ waiting: COUNTDOWN });
-      try { return await run(pid, label); } finally { update(null); }
+      try { return await run(pid, label, { seconds, keep }); } finally { update(null); }
     },
     async cancel() {
       cancelled = true;
