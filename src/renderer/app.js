@@ -1,0 +1,218 @@
+'use strict';
+const api = window.impulso;
+const view = document.getElementById('view');
+let state;
+let current = 'home';
+let timer;
+let toastTimer;
+
+// Crea elementos sin usar innerHTML.
+function h(tag, props = {}, ...children) {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  return el;
+}
+
+function toast(message) {
+  const el = document.getElementById('toast');
+  el.textContent = message;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 6000);
+}
+
+async function guard(fn) {
+  try { return await fn(); } catch (e) { toast(e.message); }
+}
+
+const button = (text, onclick, className = 'primary') =>
+  h('button', { className, textContent: text, onclick: () => guard(onclick) });
+
+const stat = (title, value, detail) =>
+  h('div', { className: 'card' }, h('h3', { textContent: title }),
+    h('div', { className: 'big', textContent: value }), h('p', { className: 'muted', textContent: detail }));
+
+const gb = (bytes) => (bytes / 1024 ** 3).toFixed(1);
+
+const views = {
+  async home() {
+    state = await api.state();
+    const g = state.gpu;
+    const temp = h('div');
+    const fill = (info) => temp.replaceChildren(stat('Gráfica',
+      info.available ? `${info.temp ?? '–'} °C` : 'No disponible',
+      info.available ? `${info.name} · ventilador ${info.fan ?? '–'}\u00a0%` : info.reason));
+    fill(g);
+    timer = setInterval(() => guard(async () => fill(await api.gpuInfo())), 3000);
+
+    const size = h('p', { className: 'muted', textContent: 'Archivos temporales de más de 24 horas.' });
+    const clean = button('Limpiar', async () => {
+      const found = await api.tempScan();
+      if (!found.files) return toast('No hay temporales antiguos.');
+      if (!confirm(`Se borrarán ${found.files} archivos (${(found.bytes / 1024 ** 2).toFixed(0)} MB) de la carpeta temporal. No se pueden recuperar. ¿Continuar?`)) return;
+      const done = await api.tempClean();
+      toast(`Borrados ${done.files} archivos. Los que estaban en uso se han conservado.`);
+    });
+
+    return [
+      h('div', { className: 'grid' },
+        temp,
+        stat('Memoria', `${gb(state.ramTotal - state.ramFree)} GB`, `en uso de ${gb(state.ramTotal)} GB`),
+        stat('Procesador', state.cpu.split(' with ')[0], 'Tu CPU')),
+      h('h2', { textContent: 'Accesos rápidos' }),
+      h('div', { className: 'grid' },
+        h('div', { className: 'card' }, h('h3', { textContent: 'Liberar espacio' }), size, clean),
+        h('div', { className: 'card' }, h('h3', { textContent: 'Apps de inicio' }),
+          h('p', { className: 'muted', textContent: 'Quita programas que ralentizan el arranque.' }),
+          button('Abrir ajustes de Windows', () => api.open('startup'), 'ghost'))),
+    ];
+  },
+
+  async optimize() {
+    const list = await api.tweaks();
+    const categories = [...new Set(list.map((t) => t.category))];
+    return categories.flatMap((category) => [
+      h('h2', { textContent: category }),
+      h('div', { className: 'card' }, list.filter((t) => t.category === category).map((t) => {
+        const locked = t.admin && !state.isAdmin;
+        const box = h('input', { type: 'checkbox', checked: t.active, disabled: locked,
+          ariaLabel: t.title });
+        // El plan equilibrado solo se activa: para salir de él se elige otro plan.
+        if (t.id === 'power-balanced' && t.active) box.disabled = true;
+        box.onchange = async () => {
+          box.disabled = true;
+          await guard(async () => {
+            const { note } = await api.setTweak(t.id, box.checked);
+            toast([`${t.title}: ${box.checked ? 'activado' : 'deshecho'}.`, note].filter(Boolean).join(' '));
+          });
+          await show('optimize');
+        };
+        return h('div', { className: 'row' },
+          h('div', {}, h('h3', { textContent: t.title }),
+            h('p', { className: 'muted', textContent: t.desc + (locked ? ' Requiere administrador.' : '') })),
+          box);
+      })),
+    ]);
+  },
+
+  async profiles() {
+    const [{ windows, sources, gpu: cards }, tweaks] = await Promise.all([api.profiles(), api.tweaks()]);
+    const titles = Object.fromEntries(tweaks.map((t) => [t.id, t.title]));
+    return [
+      h('h2', { textContent: 'Elige tu perfil' }),
+      h('p', { className: 'muted', textContent: 'Selección de Impulso basada en las fuentes enlazadas. Cada ajuste se puede deshacer en Optimizar.' }),
+      h('div', { className: 'grid' }, windows.map((p) => h('div', { className: 'card' },
+        h('h3', { textContent: `${p.icon} ${p.name}` }),
+        h('p', { className: 'muted', textContent: p.desc }),
+        h('ul', { className: 'muted' }, p.tweaks.map((id) => h('li', { textContent: titles[id] }))),
+        h('p', { className: 'muted', textContent: `Gráfica sugerida: ${cards.find((g) => g.id === p.gpu).name} (se aplica en Gráfica).` }),
+        p.sources.map((s) => button(sources[s].title, () => api.open(s), 'link')),
+        button('Aplicar', async () => {
+          const names = p.tweaks.map((id) => `• ${titles[id]}`).join('\n');
+          if (!confirm(`Se aplicará:\n${names}`)) return;
+          const result = await api.applyProfile(p.id);
+          const done = result.total - result.failed.length;
+          const errors = result.failed.map((f) => `${titles[f.id]}: ${f.message}`).join('. ');
+          toast([`${done} de ${result.total} aplicados.`, errors, result.note].filter(Boolean).join(' '));
+        })))),
+    ];
+  },
+
+  async gpu() {
+    const [info, { gpu: presets, sources }] = await Promise.all([api.gpuInfo(), api.profiles()]);
+    if (!info.available) return [h('div', { className: 'warn', textContent: info.reason })];
+    const locked = !state.isAdmin;
+    const inputs = {};
+
+    const slider = (key, label, value, min, max, unit) => {
+      const out = h('span', { textContent: `${value} ${unit}` });
+      const input = h('input', { type: 'range', min, max, value, step: 1, disabled: locked, ariaLabel: label });
+      input.oninput = () => { out.textContent = `${input.value} ${unit}`; input.dataset.touched = '1'; };
+      inputs[key] = input;
+      return h('div', { className: 'slider' }, h('label', {}, h('span', { textContent: label }), out), input);
+    };
+
+    const manual = h('input', { type: 'checkbox', checked: info.manualFan, disabled: locked,
+      ariaLabel: 'Ventilador manual' });
+    const [fanMin, fanMax] = info.fanRange;
+    const fan = info.fans > 0 && [
+      h('div', { className: 'row' }, h('div', {}, h('h3', { textContent: 'Ventilador manual' }),
+        h('p', { className: 'muted', textContent: 'Vuelve a automático a los 80 °C o al cerrar Impulso.' })), manual),
+      slider('fanPct', 'Velocidad del ventilador', Math.max(fanMin, info.fan ?? fanMin), fanMin, fanMax, '%'),
+    ];
+
+    const apply = button('Aplicar cambios', async () => {
+      // Solo se envía lo que el usuario movió.
+      const value = (key) => (inputs[key]?.dataset.touched ? Number(inputs[key].value) : null);
+      let fanPct = null;
+      if (manual.checked) fanPct = Number(inputs.fanPct.value);
+      else if (info.manualFan) fanPct = 'auto';
+      await api.gpuApply({ powerW: value('powerW'), coreOffset: value('coreOffset'),
+        memOffset: value('memOffset'), fanPct });
+      toast('Cambios aplicados. Si ves fallos gráficos o cuelgues, pulsa "Volver a fábrica".');
+      await show('gpu');
+    });
+    apply.disabled = locked;
+    const reset = button('Volver a fábrica', async () => {
+      await api.gpuReset();
+      toast('Gráfica en valores de fábrica.');
+      await show('gpu');
+    }, 'ghost');
+    reset.disabled = locked;
+
+    return [
+      locked && h('div', { className: 'warn', textContent: 'Para cambiar la gráfica, pulsa "Abrir como administrador" arriba.' }),
+      h('div', { className: 'warn', textContent: 'El overclock puede causar cuelgues o fallos gráficos. Sube poco a poco y prueba con un juego o benchmark. Los offsets se pierden al reiniciar el PC.' }),
+      h('h2', { textContent: info.name }),
+      h('div', { className: 'card' },
+        h('p', { className: 'muted', textContent: `${info.temp ?? '–'} °C · núcleo ${info.coreClock ?? '–'} MHz · memoria ${info.memClock ?? '–'} MHz` }),
+        info.power && slider('powerW', 'Límite de potencia', info.power.value, info.power.min, info.power.max, 'W'),
+        info.core && slider('coreOffset', 'Offset de núcleo', info.core.value, info.core.min, info.core.max, 'MHz'),
+        info.mem && slider('memOffset', 'Offset de memoria', info.mem.value, info.mem.min, info.mem.max, 'MHz'),
+        fan, apply, reset),
+      h('h2', { textContent: 'Configuraciones recomendadas' }),
+      h('div', { className: 'grid' }, presets.map((p) => {
+        const use = button('Usar', async () => {
+          await api.gpuProfile(p.id);
+          toast(`Perfil "${p.name}" aplicado.`);
+          await show('gpu');
+        });
+        use.disabled = locked;
+        return h('div', { className: 'card' },
+          h('h3', { textContent: `${p.icon} ${p.name}` }),
+          h('p', { className: 'muted', textContent: p.desc }),
+          h('p', { className: 'muted', textContent: `Potencia ${p.powerPct === 'max' ? 'máxima' : `${p.powerPct * 100} %`} · núcleo +${p.coreOffset} · memoria +${p.memOffset}` }),
+          use);
+      })),
+      h('p', { className: 'muted', textContent: 'Puntos de partida conservadores, no probados en tu tarjeta concreta. Método y referencias:' }),
+      ['ocGuide', 'ocGuide2', 'nvml'].map((s) => button(sources[s].title, () => api.open(s), 'link')),
+    ];
+  },
+};
+
+async function show(name) {
+  current = name;
+  clearInterval(timer);
+  for (const b of document.querySelectorAll('nav button')) {
+    b.toggleAttribute('aria-current', b.dataset.view === name);
+  }
+  await guard(async () => {
+    const content = await views[name]();
+    if (current !== name) return;
+    const scroll = view.dataset.view === name ? window.scrollY : 0;
+    view.dataset.view = name;
+    view.replaceChildren(...content.flat().filter(Boolean));
+    window.scrollTo(0, scroll);
+  });
+}
+
+guard(async () => {
+  state = await api.state();
+  document.getElementById('hello').textContent = `Hola, ${state.user}`;
+  document.getElementById('avatar').textContent = state.user[0].toUpperCase();
+  const admin = document.getElementById('admin');
+  admin.hidden = state.isAdmin;
+  admin.onclick = () => guard(() => api.elevate());
+  for (const b of document.querySelectorAll('nav button')) b.onclick = () => show(b.dataset.view);
+  await show('home');
+});

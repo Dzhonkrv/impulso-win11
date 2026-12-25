@@ -1,0 +1,67 @@
+'use strict';
+// Límites propios, más estrechos que los del driver.
+const APP_LIMITS = { core: [-200, 200], mem: [-500, 1000], fan: [30, 100] };
+const HOT = 80;
+
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+const range = (driver, [min, max]) => ({ min: Math.max(driver.min, min), max: Math.min(driver.max, max) });
+
+function createGpu(driver, reason) {
+  let manualFan = false;
+  const read = () => {
+    const s = driver.read();
+    return {
+      ...s,
+      core: s.core && { value: s.core.value, ...range(s.core, APP_LIMITS.core) },
+      mem: s.mem && { value: s.mem.value, ...range(s.mem, APP_LIMITS.mem) },
+    };
+  };
+  const autoFan = () => { driver.autoFan(); manualFan = false; };
+
+  return {
+    info() {
+      if (!driver) return { available: false, reason };
+      const s = read();
+      if (manualFan && s.temp >= HOT) autoFan();
+      return { available: true, manualFan, fanRange: APP_LIMITS.fan, ...s };
+    },
+
+    // Ausente o null = no tocar. fanPct 'auto' = control del driver.
+    apply(settings) {
+      if (!driver) throw new Error(reason);
+      const s = read();
+      const plan = [];
+      const add = (value, limits, setter) => {
+        if (value === undefined || value === null || !limits) return;
+        if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('Valor no válido');
+        plan.push(() => setter(Math.round(clamp(value, limits.min, limits.max))));
+      };
+      add(settings.powerW, s.power, (v) => driver.setPower(v));
+      add(settings.coreOffset, s.core, (v) => driver.setCoreOffset(v));
+      add(settings.memOffset, s.mem, (v) => driver.setMemOffset(v));
+      if (s.fans > 0) {
+        if (settings.fanPct === 'auto') plan.push(autoFan);
+        else {
+          add(settings.fanPct, { min: APP_LIMITS.fan[0], max: APP_LIMITS.fan[1] },
+            (v) => { driver.setFan(v); manualFan = true; });
+        }
+      }
+      plan.forEach((step) => step());
+    },
+
+    reset() {
+      if (!driver) throw new Error(reason);
+      const s = driver.read();
+      if (s.power) driver.setPower(s.power.def);
+      if (s.core) driver.setCoreOffset(0);
+      if (s.mem) driver.setMemOffset(0);
+      if (s.fans > 0) autoFan();
+    },
+
+    releaseFan() {
+      if (driver && manualFan) autoFan();
+    },
+  };
+}
+
+module.exports = { createGpu };

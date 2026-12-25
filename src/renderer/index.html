@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+  <title>Impulso</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div class="top">
+      <span class="avatar" id="avatar">I</span>
+      <button class="pill" id="admin" hidden>🔒 Abrir como administrador</button>
+    </div>
+    <h1 id="hello">Hola</h1>
+    <nav id="nav">
+      <button data-view="home"><span>🏠</span>Inicio</button>
+      <button data-view="optimize"><span>⚡</span>Optimizar</button>
+      <button data-view="profiles"><span>✨</span>Perfiles</button>
+      <button data-view="gpu"><span>🎛️</span>Gráfica</button>
+    </nav>
+  </header>
+  <main id="view"></main>
+  <div id="toast" role="status" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

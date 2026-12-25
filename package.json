@@ -1,0 +1,17 @@
+{
+  "name": "impulso-win11",
+  "version": "1.0.0",
+  "description": "Optimiza Windows 11 y ajusta tu gráfica NVIDIA con una interfaz sencilla.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "koffi": "^3.5.1"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  }
+}

@@ -1,0 +1,151 @@
+'use strict';
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { execFile } = require('node:child_process');
+
+const { system } = require('./core/system');
+const { createTweakEngine } = require('./core/tweaks');
+const { createGpu } = require('./core/gpu');
+const { createNvmlDriver } = require('./core/nvml');
+const { SOURCES, WINDOWS_PROFILES, GPU_PROFILES, gpuSettings } = require('./core/profiles');
+const { scanTemp, cleanTemp } = require('./core/temp');
+
+let gpu;
+let engine;
+let isAdmin = false;
+let restorePointNote = null;
+let restorePointTried = false;
+
+function makeStore() {
+  const file = path.join(app.getPath('userData'), 'copia-ajustes.json');
+  return {
+    load() {
+      try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {
+        if (e.code === 'ENOENT') return {};
+        throw new Error(`La copia de seguridad está dañada: ${file}`);
+      }
+    },
+    save(data) { fs.writeFileSync(file, JSON.stringify(data, null, 2)); },
+  };
+}
+
+// Antes del primer cambio de cada sesión.
+async function ensureRestorePoint() {
+  if (restorePointTried) return;
+  restorePointTried = true;
+  if (!isAdmin) {
+    restorePointNote = 'Sin permisos de administrador no se creó punto de restauración; puedes deshacer desde Impulso.';
+    return;
+  }
+  try {
+    await system.restorePoint();
+    restorePointNote = 'Punto de restauración creado.';
+  } catch {
+    restorePointNote = 'Windows no creó el punto de restauración (puede estar desactivado o haber uno reciente).';
+  }
+}
+
+async function setTweak(id, on) {
+  await ensureRestorePoint();
+  if (on) await engine.apply(id);
+  else await engine.revert(id);
+}
+
+const takeNote = () => {
+  const note = restorePointNote;
+  restorePointNote = null;
+  return note;
+};
+
+const actions = {
+  async state() {
+    return {
+      user: os.userInfo().username,
+      isAdmin,
+      cpu: os.cpus()[0].model.trim(),
+      ramTotal: os.totalmem(),
+      ramFree: os.freemem(),
+      gpu: gpu.info(),
+    };
+  },
+  gpuInfo: () => gpu.info(),
+  tweaks: () => engine.list(),
+  async setTweak(id, on) {
+    await setTweak(String(id), on === true);
+    return { note: takeNote() };
+  },
+  profiles: () => ({ windows: WINDOWS_PROFILES, gpu: GPU_PROFILES, sources: SOURCES }),
+  async applyProfile(id) {
+    const profile = WINDOWS_PROFILES.find((p) => p.id === id);
+    if (!profile) throw new Error('Perfil desconocido');
+    const failed = [];
+    for (const tweak of profile.tweaks) {
+      try { await setTweak(tweak, true); } catch (e) { failed.push({ id: tweak, message: e.message }); }
+    }
+    return { total: profile.tweaks.length, failed, note: takeNote() };
+  },
+  gpuApply(settings) {
+    const s = settings || {};
+    gpu.apply({ powerW: s.powerW, coreOffset: s.coreOffset, memOffset: s.memOffset, fanPct: s.fanPct });
+  },
+  gpuProfile(id) { gpu.apply(gpuSettings(id, gpu.info())); },
+  gpuReset() { gpu.reset(); },
+  tempScan: () => scanTemp(os.tmpdir()),
+  tempClean: () => cleanTemp(os.tmpdir()),
+  async open(target) {
+    const pages = { startup: 'ms-settings:startupapps', graphics: 'ms-settings:display-advancedgraphics',
+      storage: 'ms-settings:storagesense' };
+    const url = pages[target] || SOURCES[target]?.url;
+    if (url) await shell.openExternal(url);
+  },
+  elevate() {
+    // Vuelve a abrir esta misma app pidiendo permiso de administrador (UAC).
+    const quote = (v) => `'${v.replace(/'/g, "''")}'`;
+    const args = app.isPackaged ? '' : ` -ArgumentList ${quote(`"${app.getAppPath()}"`)}`;
+    const ps = path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    // Solo se cierra esta ventana si el usuario acepta el aviso de Windows.
+    return new Promise((resolve, reject) => {
+      execFile(ps, ['-NoProfile', '-Command',
+        `Start-Process -FilePath ${quote(process.execPath)}${args} -Verb RunAs -ErrorAction Stop`],
+      { windowsHide: true }, (error) => {
+        if (error) return reject(new Error('No se concedió el permiso de administrador.'));
+        setTimeout(() => app.quit(), 200);
+        resolve();
+      });
+    });
+  },
+};
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1100, height: 780, minWidth: 820, minHeight: 600,
+    backgroundColor: '#f4f2f8', autoHideMenuBar: true, title: 'Impulso',
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
+  });
+  win.removeMenu();
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+}
+
+app.whenReady().then(async () => {
+  isAdmin = await system.isAdmin();
+  engine = createTweakEngine({ system, store: makeStore(), isAdmin });
+  try { gpu = createGpu(createNvmlDriver()); } catch (e) {
+    gpu = createGpu(null, `No se puede controlar la gráfica: ${e.message}. Solo se admite NVIDIA.`);
+  }
+  for (const [name, action] of Object.entries(actions)) {
+    ipcMain.handle(name, async (_event, ...args) => {
+      try { return { ok: true, data: await action(...args) }; }
+      catch (e) { return { ok: false, error: e.message }; }
+    });
+  }
+  createWindow();
+});
+
+app.on('window-all-closed', () => app.quit());
+app.on('before-quit', () => {
+  try { gpu?.releaseFan(); } catch { /* sin permisos */ }
+});
