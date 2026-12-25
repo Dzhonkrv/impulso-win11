@@ -2,3 +2,5 @@ node_modules/
 dist/
 *.log
 vendor/presentmon/*.exe
+lab/gpu-resultado.json
+lab/gpu-medidas.json

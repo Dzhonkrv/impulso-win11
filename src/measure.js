@@ -6,7 +6,7 @@ const { measureCpu } = require('./core/bench-cpu');
 const { WINDOWS_PROFILES, GPU_PROFILES, gpuSettings } = require('./core/profiles');
 const { driverResetsSince } = require('./core/health');
 const { TWEAKS } = require('./core/tweaks');
-const { sweetSpot } = require('./core/gpu-brain');
+const { sweetSpot, mergePasses } = require('./core/gpu-brain');
 
 const MODES = {
   quick: { rounds: 3, gpuSeconds: 10, warmup: 3, cpuSeconds: 6, cooldown: 45 },
@@ -148,21 +148,24 @@ function createMeasure({ gpu, engine, isAdmin, file, window }) {
     if (!/nvidia/i.test(renderer)) throw new Error('La prueba no se está ejecutando en la NVIDIA');
     const before = gpu.snapshot();
     const caps = [0, 150, 300, 450, 600].map((d) => info.maxCoreClock - d).filter((c) => c >= 1200);
-    const points = [];
+    const samples = [];
+    // Ida y vuelta: así el calentamiento no favorece a ningún tope.
+    const order = [...caps, ...[...caps].reverse()];
     try {
-      for (const [i, cap] of caps.entries()) {
+      for (const [i, cap] of order.entries()) {
         if (cancelled) throw new Error('Cancelada por ti.');
-        send({ kind: 'stability', plan: `Punto dulce · ${cap} MHz`, round: 1, rounds: 1, step: i + 1, total: caps.length });
-        gpu.apply({ clockCap: i ? cap : 'none' });
+        send({ kind: 'stability', plan: `Punto dulce · ${cap} MHz`, round: 1, rounds: 1, step: i + 1, total: order.length });
+        gpu.apply({ clockCap: cap === caps[0] ? 'none' : cap });
         const run = await page(`window.gpuTest.run(${JSON.stringify({ steps, seconds: 20, warmup: 8 })})`);
         const temp = gpu.info().temp;
         if (temp >= MAX_TEMP) throw new Error(`Detenida: la gráfica llegó a ${MAX_TEMP} °C.`);
-        points.push({ cap, fps: frameStats(run.times).fps, temp });
+        samples.push({ cap, fps: frameStats(run.times).fps, temp });
       }
     } finally {
       gpu.restore(before);
     }
-    return { ...sweetSpot(points), points };
+    const { points, noisy } = mergePasses(samples);
+    return { ...sweetSpot(points), points, noisy };
   }
 
   let lastStability = null;

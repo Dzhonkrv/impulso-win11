@@ -60,11 +60,17 @@ async function labView() {
   });
 
   const sweetOut = h('div', {});
-  const sweet = button('Buscar mi punto dulce (3 min)', async () => {
+  const sweet = button('Buscar mi punto dulce (5 min)', async () => {
     toast('Probando la gráfica. No uses el PC.');
     const r = await api.sweetSpot();
+    const note = r.noisy ? ' Las medidas variaron mucho: repítelo con el PC en reposo antes de fiarte.' : '';
+    if (r.none) {
+      sweetOut.replaceChildren(h('p', { className: 'muted',
+        textContent: `No hay punto dulce en la prueba: cualquier tope quita FPS. Mejor no pongas ninguno.${note}` }));
+      return;
+    }
     sweetOut.replaceChildren(
-      h('p', { className: 'muted', textContent: `Recomendado: tope de ${r.cap} MHz. Pierde ${(r.lost * 100).toFixed(1)} % de FPS y queda ${Math.max(0, r.cooler)} °C más fría.` }),
+      h('p', { className: 'muted', textContent: `Recomendado: tope de ${r.cap} MHz. Pierde ${(r.lost * 100).toFixed(1)} % de FPS y queda ${Math.max(0, Math.round(r.cooler))} °C más fría.${note}` }),
       button('Aplicar este tope', async () => { await api.gpuApply({ clockCap: r.cap }); toast('Tope aplicado.'); }));
   });
   sweet.disabled = locked;
@@ -94,14 +100,16 @@ async function labView() {
         'Elígelo en la lista de Concentración.']),
       technique('Memoria en fila', 'RAM · 1', 'sinmedir', [
         'Concentración marca la memoria del fondo como la primera en salir si falta RAM. Es una función documentada de Windows.',
-        'Con RAM de sobra no se nota; no se ha medido con poca RAM.']),
-      technique('Detector de fugas', 'RAM · 2', 'sinmedir', [
-        'Mira durante un minuto qué programas no paran de ocupar más memoria. Solo avisa; tú decides si cerrarlos.'], scan, leakOut),
-      technique('Punto dulce', 'Gráfica · 1', 'sinmedir', [
+        'Con RAM de sobra no se nota (probado con 5 GB libres); con poca RAM sigue sin medir.']),
+      technique('Detector de fugas', 'RAM · 2', 'medido', [
+        'Mira durante un minuto qué programas no paran de ocupar más memoria. Solo avisa; tú decides si cerrarlos.', 'En la prueba acertó 42 de 42, con fugas desde 60 MB por minuto.'], scan, leakOut),
+      technique('Punto dulce', 'Gráfica · 1', 'medido', [
         'Prueba varios topes de frecuencia y busca el más bajo que casi no pierde FPS. Menos calor y ruido.',
+        'En una RTX 3050, con la carga de esta app, no lo hubo: cada recorte quitó FPS. En un juego puede salir distinto.',
         locked ? 'Requiere administrador.' : 'Al terminar, deja la gráfica como estaba.'], sweet, sweetOut),
-      technique('Termostato', 'Gráfica · 2', 'simulado', [
+      technique('Termostato', 'Gráfica · 2', 'medido', [
         'Eliges una temperatura y la app ajusta el tope de frecuencia para mantenerla, sin tocar voltajes.',
+        'En una RTX 3050 mantuvo 58 °C (sin él llegaba a 62) bajando la frecuencia un 4 %.',
         locked ? 'Requiere administrador.' : thermo ? `Objetivo ${thermo.target} °C, tope actual ${thermo.cap} MHz.` : 'Apagado.'],
       target, thermoOn, thermoOff)),
     h('h2', { textContent: 'Qué sirve y qué no' }),

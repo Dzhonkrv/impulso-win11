@@ -29,7 +29,7 @@ async function ecoView() {
       h('p', { className: 'muted con', textContent: '✖ Todo irá claramente más lento. Se deshace al pulsar el botón o al cerrar Impulso (puedes minimizarlo).' }),
       !state.isAdmin && h('p', { className: 'muted', textContent: 'Sin administrador se aplica solo la parte del procesador, pantalla y programas.' }),
       toggle),
-    h('p', { className: 'muted', textContent: 'Impulso no puede medir vatios en este equipo: para saber cuánto ahorras usa un medidor de enchufe.' }),
+    h('p', { className: 'muted', textContent: 'Impulso no puede medir vatios en este equipo: para saber cuánto ahorras usa un medidor de enchufe. En un Ryzen 5 5600GT, el recorte del procesador hizo las tareas entre un 29 % y un 40 % más lentas.' }),
   ];
 }
 

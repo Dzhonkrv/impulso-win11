@@ -8,7 +8,19 @@ function sweetSpot(points, maxLoss = 0.04) {
   const best = Math.max(...valid.map((p) => p.fps));
   const top = valid.reduce((a, b) => (b.cap > a.cap ? b : a));
   const chosen = valid.filter((p) => p.fps >= best * (1 - maxLoss)).reduce((a, b) => (b.cap < a.cap ? b : a));
-  return { cap: chosen.cap, fps: chosen.fps, lost: (best - chosen.fps) / best, cooler: top.temp - chosen.temp };
+  return { cap: chosen.cap, fps: chosen.fps, lost: (best - chosen.fps) / best, cooler: top.temp - chosen.temp, none: chosen.cap === top.cap };
+}
+
+// Junta las pasadas de ida y vuelta. Si un mismo tope baila más que lo que se quiere distinguir, se avisa.
+function mergePasses(samples, maxSpread = 0.04) {
+  let noisy = false;
+  const points = [...Map.groupBy(samples, (s) => s.cap)].map(([cap, list]) => {
+    const fps = list.map((s) => s.fps);
+    const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
+    if (Math.max(...fps) - Math.min(...fps) > mean(fps) * maxSpread) noisy = true;
+    return { cap, fps: mean(fps), temp: mean(list.map((s) => s.temp)) };
+  });
+  return { points, noisy };
 }
 
 // Termostato: baja el tope si pasa del objetivo y lo devuelve cuando sobra margen.
@@ -21,4 +33,4 @@ function thermostat({ cap, temp, target, min, max }) {
   return Math.min(max, Math.max(min, next));
 }
 
-module.exports = { sweetSpot, thermostat };
+module.exports = { sweetSpot, mergePasses, thermostat };

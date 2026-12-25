@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const { pickBackground, laneMask, PROTECTED } = require('../src/core/focus-policy');
 const { createFocus } = require('../src/core/focus');
 const { findGrowers, fit } = require('../src/core/leaks');
-const { sweetSpot, thermostat } = require('../src/core/gpu-brain');
+const { sweetSpot, mergePasses, thermostat } = require('../src/core/gpu-brain');
 
 const proc = (pid, name, extra) => ({ pid, name, session: 1, memoryMb: 200, ...extra });
 const context = { ownPid: 10, session: 1, gamePid: 20, foregroundPid: 30 };
@@ -145,3 +145,17 @@ for (const ambient of [18, 24, 30, 36]) {
     });
   }
 }
+
+// Casos descubiertos al medir en la gráfica real (RTX 3050).
+const real = [[2130, 56.9], [1980, 52.7], [1830, 48.5], [1680, 44.8], [1530, 41.8]].map(([cap, fps]) => ({ cap, fps, temp: 55 }));
+test('punto dulce: si todo tope cuesta FPS, avisa de que no lo hay', () => assert.strictEqual(sweetSpot(real).none, true));
+test('punto dulce: cuando existe, no dice que no lo hay', () => assert.strictEqual(sweetSpot(sweep).none, false));
+test('punto dulce: junta las dos pasadas de cada tope', () => {
+  const merged = mergePasses([{ cap: 2000, fps: 60, temp: 60 }, { cap: 1800, fps: 59, temp: 55 },
+    { cap: 1800, fps: 59.4, temp: 57 }, { cap: 2000, fps: 61, temp: 62 }]);
+  assert.deepStrictEqual(merged.points, [{ cap: 2000, fps: 60.5, temp: 61 }, { cap: 1800, fps: 59.2, temp: 56 }]);
+  assert.strictEqual(merged.noisy, false);
+});
+test('punto dulce: marca las medidas que bailan demasiado', () => {
+  assert.strictEqual(mergePasses([{ cap: 2000, fps: 68, temp: 58 }, { cap: 2000, fps: 57, temp: 58 }]).noisy, true);
+});

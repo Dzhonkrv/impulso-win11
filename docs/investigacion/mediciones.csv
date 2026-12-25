@@ -189,3 +189,122 @@ cpu multihilo,prioridad baja,8,105.751
 cpu multihilo,fondo sin técnica,9,157.347
 cpu multihilo,prioridad baja,9,99.387
 cpu multihilo,carril reservado,9,158.624
+detector de fugas (1 = marcado),fuga 60 MB/min,0,1
+detector de fugas (1 = marcado),fuga 60 MB/min,0,1
+detector de fugas (1 = marcado),fuga 60 MB/min,0,1
+detector de fugas (1 = marcado),fuga 120 MB/min,0,1
+detector de fugas (1 = marcado),fuga 120 MB/min,0,1
+detector de fugas (1 = marcado),fuga 120 MB/min,0,1
+detector de fugas (1 = marcado),fuga 600 MB/min,0,1
+detector de fugas (1 = marcado),fuga 600 MB/min,0,1
+detector de fugas (1 = marcado),fuga 600 MB/min,0,1
+detector de fugas (1 = marcado),memoria fija,0,0
+detector de fugas (1 = marcado),memoria fija,0,0
+detector de fugas (1 = marcado),memoria fija,0,0
+detector de fugas (1 = marcado),un salto a los 20 s (carga de nivel),0,0
+detector de fugas (1 = marcado),un salto a los 20 s (carga de nivel),0,0
+detector de fugas (1 = marcado),un salto a los 20 s (carga de nivel),0,0
+detector de fugas (1 = marcado),un salto a los 35 s (carga de nivel),0,0
+detector de fugas (1 = marcado),un salto a los 35 s (carga de nivel),0,0
+detector de fugas (1 = marcado),un salto a los 35 s (carga de nivel),0,0
+detector de fugas (1 = marcado),sube y baja,0,0
+detector de fugas (1 = marcado),sube y baja,0,0
+detector de fugas (1 = marcado),sube y baja,0,0
+detector de fugas (1 = marcado),fuga 60 MB/min,1,1
+detector de fugas (1 = marcado),fuga 60 MB/min,1,1
+detector de fugas (1 = marcado),fuga 60 MB/min,1,1
+detector de fugas (1 = marcado),fuga 120 MB/min,1,1
+detector de fugas (1 = marcado),fuga 120 MB/min,1,1
+detector de fugas (1 = marcado),fuga 120 MB/min,1,1
+detector de fugas (1 = marcado),fuga 600 MB/min,1,1
+detector de fugas (1 = marcado),fuga 600 MB/min,1,1
+detector de fugas (1 = marcado),fuga 600 MB/min,1,1
+detector de fugas (1 = marcado),memoria fija,1,0
+detector de fugas (1 = marcado),memoria fija,1,0
+detector de fugas (1 = marcado),memoria fija,1,0
+detector de fugas (1 = marcado),un salto a los 20 s (carga de nivel),1,0
+detector de fugas (1 = marcado),un salto a los 20 s (carga de nivel),1,0
+detector de fugas (1 = marcado),un salto a los 20 s (carga de nivel),1,0
+detector de fugas (1 = marcado),un salto a los 35 s (carga de nivel),1,0
+detector de fugas (1 = marcado),un salto a los 35 s (carga de nivel),1,0
+detector de fugas (1 = marcado),un salto a los 35 s (carga de nivel),1,0
+detector de fugas (1 = marcado),sube y baja,1,0
+detector de fugas (1 = marcado),sube y baja,1,0
+detector de fugas (1 = marcado),sube y baja,1,0
+ahorro 1 hilo,normal,0,585.063
+ahorro todos los hilos,normal,0,247.452
+ahorro 1 hilo,ahorro,0,748.685
+ahorro todos los hilos,ahorro,0,237.255
+ahorro 1 hilo,ahorro,1,749.504
+ahorro todos los hilos,ahorro,1,235.279
+ahorro 1 hilo,normal,1,582.246
+ahorro todos los hilos,normal,1,183.704
+ahorro 1 hilo,normal,2,579.506
+ahorro todos los hilos,normal,2,181.688
+ahorro 1 hilo,ahorro,2,750.882
+ahorro todos los hilos,ahorro,2,237.225
+ahorro 1 hilo,ahorro,3,750.402
+ahorro todos los hilos,ahorro,3,237.314
+ahorro 1 hilo,normal,3,578.788
+ahorro todos los hilos,normal,3,185.442
+ahorro 1 hilo,normal,4,580.239
+ahorro todos los hilos,normal,4,183.797
+ahorro 1 hilo,ahorro,4,751.098
+ahorro todos los hilos,ahorro,4,265.335
+ahorro 1 hilo,ahorro,5,749.655
+ahorro todos los hilos,ahorro,5,291.368
+ahorro 1 hilo,normal,5,608.445
+ahorro todos los hilos,normal,5,253.391
+ahorro 1 hilo,normal,6,584.824
+ahorro todos los hilos,normal,6,195.499
+ahorro 1 hilo,ahorro,6,757.614
+ahorro todos los hilos,ahorro,6,239.841
+ahorro 1 hilo,ahorro,7,757.176
+ahorro todos los hilos,ahorro,7,260.768
+ahorro 1 hilo,normal,7,583.742
+ahorro todos los hilos,normal,7,187.615
+ahorro 1 hilo,normal,8,592.488
+ahorro todos los hilos,normal,8,184.240
+ahorro 1 hilo,ahorro,8,750.146
+ahorro todos los hilos,ahorro,8,297.423
+ahorro 1 hilo,ahorro,9,755.696
+ahorro todos los hilos,ahorro,9,301.348
+ahorro 1 hilo,normal,9,584.342
+ahorro todos los hilos,normal,9,185.698
+memoria en fila (juego),sin técnica,0,4.733
+memoria en fila (juego),fondo en fila,0,3.124
+memoria en fila (juego),fondo en fila,1,3.487
+memoria en fila (juego),sin técnica,1,4.237
+memoria en fila (juego),sin técnica,2,6.451
+memoria en fila (juego),fondo en fila,2,5.181
+memoria en fila (juego),fondo en fila,3,5.208
+memoria en fila (juego),sin técnica,3,5.272
+memoria en fila (juego),sin técnica,4,5.317
+memoria en fila (juego),fondo en fila,4,5.308
+memoria en fila (juego),fondo en fila,5,5.443
+memoria en fila (juego),sin técnica,5,5.329
+memoria en fila (juego),sin técnica,6,5.187
+memoria en fila (juego),fondo en fila,6,5.166
+memoria en fila (juego),fondo en fila,7,15.960
+memoria en fila (juego),sin técnica,7,8.614
+memoria en fila (juego),sin técnica,8,5.487
+memoria en fila (juego),fondo en fila,8,5.149
+memoria en fila (juego),fondo en fila,9,5.311
+memoria en fila (juego),sin técnica,9,5.751
+punto dulce (FPS),tope 2130,0,56.945
+punto dulce (FPS),tope 1980,0,52.668
+punto dulce (FPS),tope 1830,0,48.533
+punto dulce (FPS),tope 1680,0,44.786
+punto dulce (FPS),tope 1530,0,41.836
+punto dulce (FPS),tope 2130,1,68.541
+punto dulce (FPS),tope 1980,1,64.421
+punto dulce (FPS),tope 1830,1,57.519
+punto dulce (FPS),tope 1680,1,53.655
+punto dulce (FPS),tope 1530,1,47.443
+punto dulce (FPS),tope 2130,2,58.983
+punto dulce (FPS),tope 1980,2,52.318
+punto dulce (FPS),tope 1830,2,53.630
+punto dulce (FPS),tope 1680,2,49.410
+punto dulce (FPS),tope 1530,2,41.514
+termostato (grados al final),sin termostato,0,62
+termostato (grados al final),con termostato a 58,0,58
