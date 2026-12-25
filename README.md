@@ -21,6 +21,11 @@ sencilla de estilo banca móvil.
 ## Ejecutable
 `npm install` y `npm run dist` generan `dist/Impulso-<versión>.exe` (portable, sin firmar:
 Windows SmartScreen puede avisar la primera vez). La ruta del proyecto debe ser corta.
+- **Curvas de ventilador** explicadas con gráfica, ajustes avanzados con lo que ganas y pierdes, y perfiles Full y Ultra.
+- **Laboratorio:** Concentración, carril reservado, detector de fugas, punto dulce y termostato de gráfica.
+- **Ahorro:** modo de mínimo consumo para dejar el PC encendido.
+- **Herramientas:** ficha de la tarjeta y uso de tu FurMark y GPU-Z instalados (no se incluyen).
+- Investigación y mediciones: [docs/investigacion/plan.md](docs/investigacion/plan.md).
 
 ## Cómo usarla
 1. Instala [Node.js](https://nodejs.org) 22 o superior.

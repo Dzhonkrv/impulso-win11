@@ -52,6 +52,13 @@ const system = {
     await run('powercfg.exe', ['/setacvalueindex', scheme, sub, setting, String(value)]);
     if ((await system.getScheme()) === scheme) await run('powercfg.exe', ['/setactive', scheme]);
   },
+  async serviceRunning(name) {
+    try { return /:\s*4\s+RUNNING/.test(await run('sc.exe', ['query', name])); } catch { return false; }
+  },
+  async stopService(name) { await run('sc.exe', ['stop', name]); },
+  async startService(name) {
+    if (!(await system.serviceRunning(name))) await run('sc.exe', ['start', name]);
+  },
   async rebootToBios() {
     await run('shutdown.exe', ['/r', '/fw', '/t', '10']);
   },

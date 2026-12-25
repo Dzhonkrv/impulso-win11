@@ -66,3 +66,6 @@ svg.curves text { font-size: 11px; fill: var(--muted); }
 
 #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 12px 20px; border-radius: 14px; max-width: 80vw; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.card select, .card input[type="text"] { max-width: 100%; }
+nav { flex-wrap: wrap; column-gap: 10px !important; }
+nav button { min-width: 0; }

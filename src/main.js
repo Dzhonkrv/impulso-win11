@@ -12,6 +12,8 @@ const { createNvmlDriver } = require('./core/nvml');
 const { SOURCES, WINDOWS_PROFILES, GPU_PROFILES, gpuSettings } = require('./core/profiles');
 const { createMeasure } = require('./measure');
 const { createCapture } = require('./capture');
+const { createLab } = require('./lab');
+const { createTools } = require('./tools');
 const { createGames } = require('./core/games');
 const { createStartup } = require('./core/startup');
 const { createCleanup } = require('./core/cleanup');
@@ -32,6 +34,8 @@ let mine;
 let curve = null; // { id, points }
 let measure;
 let capture;
+let lab;
+let tools;
 let gpu;
 let engine;
 let isAdmin = false;
@@ -80,9 +84,11 @@ const takeNote = () => {
 };
 
 const CHANGES = ['setTweak', 'applyProfile', 'gpuApply', 'gpuProfile', 'gpuReset', 'elevate',
-  'myApply', 'curveSet', 'undoProfile', 'profileGpu', 'rebootBios', 'startupSet', 'gamesAdd', 'gamesRemove', 'cleanRun'];
+  'myApply', 'curveSet', 'undoProfile', 'profileGpu', 'rebootBios', 'startupSet', 'gamesAdd', 'gamesRemove', 'cleanRun',
+  'focusStart', 'thermoSet', 'sweetSpot', 'ecoEnter', 'ecoExit', 'furmarkRun'];
 
 const setGpu = (settings) => {
+  lab.thermoStop(); // un cambio manual manda sobre el termostato
   if (settings.fanPct !== undefined && settings.fanPct !== null) curve = null;
   gpu.apply(settings);
 };
@@ -121,6 +127,41 @@ function setCurve(id, speeds) {
 }
 
 const actions = {
+  ecoStatus: () => lab.eco.active(),
+  async ecoEnter() {
+    if (capture.status().phase) throw new Error('Hay una captura de juego en curso');
+    curve = null;
+    return lab.ecoEnter();
+  },
+  ecoExit: () => lab.eco.exit(),
+  toolsStatus: () => tools.status(),
+  gpuCard: () => tools.card(),
+  furmarkRun(seconds) {
+    if (lab.eco.active()) throw new Error('Sal primero del modo mínimo consumo');
+    if (capture.status().phase) throw new Error('Hay una captura de juego en curso');
+    lab.thermoStop();
+    return tools.furmark(seconds);
+  },
+  furmarkStop: () => tools.furmarkStop(),
+  gpuzOpen: () => tools.openGpuz(),
+  async sensorImport() {
+    const { filePaths } = await dialog.showOpenDialog(win, { title: 'Elige el registro de GPU-Z o FurMark',
+      properties: ['openFile'], filters: [{ name: 'Registros', extensions: ['txt', 'csv', 'log'] }] });
+    return filePaths[0] ? tools.importLog(filePaths[0]) : null;
+  },
+  focusStatus: () => lab.focusStatus(),
+  focusGames: () => lab.focusGames(),
+  focusStart: (pid, mode) => lab.focusStart(pid, mode),
+  focusStop: () => lab.focusStop(),
+  leakScan: () => lab.leakScan(),
+  thermoSet: (target) => lab.thermoSet(target),
+  thermoStatus: () => lab.thermoStatus(),
+  sweetSpot() {
+    if (!isAdmin) throw new Error('Abre Impulso como administrador');
+    if (capture.status().phase) throw new Error('Hay una captura de juego en curso');
+    lab.thermoStop();
+    return measure.sweet();
+  },
   explain: () => EXPLAIN,
   curves: () => CURVES,
   async undoProfile(id) {
@@ -223,7 +264,7 @@ const actions = {
     setGpu(gpuSettings(id, gpu.info()));
     return { stability: null };
   },
-  gpuReset() { curve = null; gpu.reset(); },
+  gpuReset() { lab.thermoStop(); curve = null; gpu.reset(); },
   async open(target) {
     const pages = { startup: 'ms-settings:startupapps', graphics: 'ms-settings:display-advancedgraphics',
       storage: 'ms-settings:storagesense' };
@@ -264,10 +305,15 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   // No cerrar con los ajustes a medias: cancelar, restaurar y cerrar después.
   win.on('close', (event) => {
-    if (!measure.status().running) return;
+    const running = measure.status().running;
+    tools.furmarkStop();
+    if (!running && !lab.focusStatus().count && !lab.eco.active()) return;
     event.preventDefault();
-    measure.cancel();
-    measure.done().finally(() => win.close());
+    if (running) measure.cancel();
+    Promise.resolve(measure.done()).catch(() => {})
+      .then(() => lab.focusStop()).catch(() => {})
+      .then(() => lab.eco.exit()).catch(() => {})
+      .finally(() => win.destroy());
   });
 }
 
@@ -291,6 +337,13 @@ app.whenReady().then(async () => {
     file: path.join(app.getPath('userData'), 'capturas.json'),
     notify: () => { if (win && !win.isDestroyed()) win.webContents.send('bench-progress', null); },
   });
+  tools = createTools({ gpu, file: path.join(app.getPath('userData'), 'furmark.json') });
+  lab = createLab({ win32: require('./core/win32'), store: makeStore('concentracion.json'), gpu, system,
+    ecoStore: makeStore('minimo-consumo.json'), ecoFocusStore: makeStore('minimo-procesos.json'),
+    isAdmin: () => isAdmin, busy: () => !!measure?.status().running });
+  // Si la app se cerró de golpe con Concentración activa, se deshace ahora.
+  if (lab.focusStatus().count) lab.focusStop().catch(() => {});
+  if (lab.eco.active()) lab.eco.exit().catch(() => {});
   measure = createMeasure({ gpu, engine, isAdmin: () => isAdmin,
     file: path.join(app.getPath('userData'), 'medidas.json'), window: () => win });
   for (const [name, action] of Object.entries(actions)) {
@@ -307,5 +360,6 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => app.quit());
 app.on('before-quit', () => {
+  try { lab?.thermoStop(); } catch { /* sin permisos */ }
   try { gpu?.releaseFan(); } catch { /* sin permisos */ }
 });

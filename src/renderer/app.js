@@ -35,6 +35,9 @@ const stat = (title, value, detail) =>
 const gb = (bytes) => (bytes / 1024 ** 3).toFixed(1);
 
 const views = {
+  eco: () => ecoView(),
+  tools: () => toolsView(),
+  lab: () => labView(),
   bios: () => biosView(),
   clean: () => cleanView(),
   measure: () => measureView(),

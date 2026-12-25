@@ -6,6 +6,7 @@ const { measureCpu } = require('./core/bench-cpu');
 const { WINDOWS_PROFILES, GPU_PROFILES, gpuSettings } = require('./core/profiles');
 const { driverResetsSince } = require('./core/health');
 const { TWEAKS } = require('./core/tweaks');
+const { sweetSpot } = require('./core/gpu-brain');
 
 const MODES = {
   quick: { rounds: 3, gpuSeconds: 10, warmup: 3, cpuSeconds: 6, cooldown: 45 },
@@ -139,9 +140,40 @@ function createMeasure({ gpu, engine, isAdmin, file, window }) {
       stable: !errors && !resets && !stopped };
   }
 
+  // Punto dulce: mide varios topes de frecuencia y deja la gráfica como estaba.
+  async function sweep() {
+    const info = gpu.info();
+    if (!info.available || !info.maxCoreClock) throw new Error('Tu gráfica no permite limitar la frecuencia');
+    const { steps, renderer } = await page('window.gpuTest.calibrate()');
+    if (!/nvidia/i.test(renderer)) throw new Error('La prueba no se está ejecutando en la NVIDIA');
+    const before = gpu.snapshot();
+    const caps = [0, 150, 300, 450, 600].map((d) => info.maxCoreClock - d).filter((c) => c >= 1200);
+    const points = [];
+    try {
+      for (const [i, cap] of caps.entries()) {
+        if (cancelled) throw new Error('Cancelada por ti.');
+        send({ kind: 'stability', plan: `Punto dulce · ${cap} MHz`, round: 1, rounds: 1, step: i + 1, total: caps.length });
+        gpu.apply({ clockCap: i ? cap : 'none' });
+        const run = await page(`window.gpuTest.run(${JSON.stringify({ steps, seconds: 20, warmup: 8 })})`);
+        const temp = gpu.info().temp;
+        if (temp >= MAX_TEMP) throw new Error(`Detenida: la gráfica llegó a ${MAX_TEMP} °C.`);
+        points.push({ cap, fps: frameStats(run.times).fps, temp });
+      }
+    } finally {
+      gpu.restore(before);
+    }
+    return { ...sweetSpot(points), points };
+  }
+
   let lastStability = null;
 
   return {
+    async sweet() {
+      if (running) throw new Error('Ya hay una medición en curso');
+      cancelled = false;
+      running = sweep();
+      try { return await running; } finally { running = null; progress = null; }
+    },
     async stability(minutes) {
       if (running) throw new Error('Ya hay una medición en curso');
       cancelled = false;

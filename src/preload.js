@@ -7,6 +7,8 @@ const names = ['state', 'gpuInfo', 'tweaks', 'setTweak', 'profiles', 'applyProfi
   'curveSet', 'curveGet', 'stability',
   'captureProcesses', 'captureStart', 'captureCancel', 'captureStatus', 'captureRemove',
   'explain', 'curves', 'undoProfile', 'profileGpu', 'rebootBios',
+  'focusStatus', 'focusGames', 'focusStart', 'focusStop', 'leakScan', 'thermoSet', 'thermoStatus', 'sweetSpot',
+  'ecoStatus', 'ecoEnter', 'ecoExit', 'toolsStatus', 'gpuCard', 'furmarkRun', 'furmarkStop', 'gpuzOpen', 'sensorImport',
   'benchStart', 'benchCancel', 'benchStatus', 'benchExport'];
 
 const api = Object.fromEntries(names.map((name) => [

@@ -1,0 +1,191 @@
+experimento,condicion,ronda,ms
+ram,sin limpiar,0,1.056
+ram,limpiador de RAM,0,111.573
+ram,limpiador de RAM,1,112.671
+ram,sin limpiar,1,1.055
+ram,sin limpiar,2,1.002
+ram,limpiador de RAM,2,107.595
+ram,limpiador de RAM,3,104.497
+ram,sin limpiar,3,0.897
+ram,sin limpiar,4,1.016
+ram,limpiador de RAM,4,106.953
+ram,limpiador de RAM,5,105.770
+ram,sin limpiar,5,1.008
+ram,sin limpiar,6,1.043
+ram,limpiador de RAM,6,106.336
+ram,limpiador de RAM,7,105.215
+ram,sin limpiar,7,1.002
+ram,sin limpiar,8,1.021
+ram,limpiador de RAM,8,106.102
+ram,limpiador de RAM,9,105.809
+ram,sin limpiar,9,1.026
+ram,sin limpiar,10,0.971
+ram,limpiador de RAM,10,105.609
+ram,limpiador de RAM,11,107.224
+ram,sin limpiar,11,1.013
+ram,sin limpiar,12,1.073
+ram,limpiador de RAM,12,105.352
+ram,limpiador de RAM,13,106.516
+ram,sin limpiar,13,1.094
+ram,sin limpiar,14,1.146
+ram,limpiador de RAM,14,108.942
+ram,limpiador de RAM,15,108.321
+ram,sin limpiar,15,1.186
+ram,sin limpiar,16,1.276
+ram,limpiador de RAM,16,106.147
+ram,limpiador de RAM,17,105.841
+ram,sin limpiar,17,1.647
+ram,sin limpiar,18,1.593
+ram,limpiador de RAM,18,107.410
+ram,limpiador de RAM,19,105.982
+ram,sin limpiar,19,1.715
+cpu,sin fondo,0,355.705
+cpu,fondo sin técnica,0,408.266
+cpu,EcoQoS,0,380.848
+cpu,prioridad baja,0,378.037
+cpu,carril reservado,0,362.355
+cpu,concentración (EcoQoS + prioridad),0,376.997
+cpu,fondo sin técnica,1,424.225
+cpu,EcoQoS,1,383.764
+cpu,prioridad baja,1,379.082
+cpu,carril reservado,1,359.256
+cpu,concentración (EcoQoS + prioridad),1,378.669
+cpu,sin fondo,1,356.154
+cpu,EcoQoS,2,386.188
+cpu,prioridad baja,2,375.046
+cpu,carril reservado,2,362.588
+cpu,concentración (EcoQoS + prioridad),2,378.576
+cpu,sin fondo,2,354.874
+cpu,fondo sin técnica,2,395.020
+cpu,prioridad baja,3,381.130
+cpu,carril reservado,3,361.752
+cpu,concentración (EcoQoS + prioridad),3,385.489
+cpu,sin fondo,3,356.158
+cpu,fondo sin técnica,3,397.914
+cpu,EcoQoS,3,385.565
+cpu,carril reservado,4,364.534
+cpu,concentración (EcoQoS + prioridad),4,386.849
+cpu,sin fondo,4,356.304
+cpu,fondo sin técnica,4,397.214
+cpu,EcoQoS,4,394.402
+cpu,prioridad baja,4,387.121
+cpu,concentración (EcoQoS + prioridad),5,388.325
+cpu,sin fondo,5,357.619
+cpu,fondo sin técnica,5,413.336
+cpu,EcoQoS,5,395.986
+cpu,prioridad baja,5,392.531
+cpu,carril reservado,5,363.852
+cpu,sin fondo,6,360.767
+cpu,fondo sin técnica,6,441.989
+cpu,EcoQoS,6,418.448
+cpu,prioridad baja,6,394.476
+cpu,carril reservado,6,363.823
+cpu,concentración (EcoQoS + prioridad),6,391.490
+cpu,fondo sin técnica,7,413.623
+cpu,EcoQoS,7,420.688
+cpu,prioridad baja,7,396.470
+cpu,carril reservado,7,371.840
+cpu,concentración (EcoQoS + prioridad),7,393.983
+cpu,sin fondo,7,364.664
+cpu,EcoQoS,8,416.164
+cpu,prioridad baja,8,392.309
+cpu,carril reservado,8,366.347
+cpu,concentración (EcoQoS + prioridad),8,395.824
+cpu,sin fondo,8,359.220
+cpu,fondo sin técnica,8,437.973
+cpu,prioridad baja,9,412.979
+cpu,carril reservado,9,367.298
+cpu,concentración (EcoQoS + prioridad),9,395.221
+cpu,sin fondo,9,363.114
+cpu,fondo sin técnica,9,416.257
+cpu,EcoQoS,9,412.741
+cpu,carril reservado,10,370.499
+cpu,concentración (EcoQoS + prioridad),10,399.449
+cpu,sin fondo,10,359.216
+cpu,fondo sin técnica,10,461.566
+cpu,EcoQoS,10,407.926
+cpu,prioridad baja,10,397.829
+cpu,concentración (EcoQoS + prioridad),11,391.535
+cpu,sin fondo,11,361.786
+cpu,fondo sin técnica,11,434.315
+cpu,EcoQoS,11,403.701
+cpu,prioridad baja,11,393.692
+cpu,carril reservado,11,369.335
+cpu,sin fondo,12,359.098
+cpu,fondo sin técnica,12,447.424
+cpu,EcoQoS,12,398.784
+cpu,prioridad baja,12,385.090
+cpu,carril reservado,12,365.403
+cpu,concentración (EcoQoS + prioridad),12,394.014
+cpu,fondo sin técnica,13,420.482
+cpu,EcoQoS,13,399.834
+cpu,prioridad baja,13,391.506
+cpu,carril reservado,13,366.361
+cpu,concentración (EcoQoS + prioridad),13,399.553
+cpu,sin fondo,13,358.357
+cpu,EcoQoS,14,402.640
+cpu,prioridad baja,14,391.410
+cpu,carril reservado,14,372.186
+cpu,concentración (EcoQoS + prioridad),14,386.581
+cpu,sin fondo,14,372.496
+cpu,fondo sin técnica,14,449.187
+cpu,prioridad baja,15,393.717
+cpu,carril reservado,15,373.268
+cpu,concentración (EcoQoS + prioridad),15,393.871
+cpu,sin fondo,15,364.409
+cpu,fondo sin técnica,15,413.026
+cpu,EcoQoS,15,396.480
+cpu,carril reservado,16,367.282
+cpu,concentración (EcoQoS + prioridad),16,395.043
+cpu,sin fondo,16,359.516
+cpu,fondo sin técnica,16,413.635
+cpu,EcoQoS,16,398.104
+cpu,prioridad baja,16,388.795
+cpu,concentración (EcoQoS + prioridad),17,392.221
+cpu,sin fondo,17,361.429
+cpu,fondo sin técnica,17,480.767
+cpu,EcoQoS,17,416.303
+cpu,prioridad baja,17,403.106
+cpu,carril reservado,17,367.879
+cpu,sin fondo,18,360.754
+cpu,fondo sin técnica,18,404.765
+cpu,EcoQoS,18,411.504
+cpu,prioridad baja,18,396.871
+cpu,carril reservado,18,369.666
+cpu,concentración (EcoQoS + prioridad),18,396.751
+cpu,fondo sin técnica,19,458.138
+cpu,EcoQoS,19,407.047
+cpu,prioridad baja,19,398.312
+cpu,carril reservado,19,369.563
+cpu,concentración (EcoQoS + prioridad),19,398.166
+cpu,sin fondo,19,362.646
+cpu multihilo,fondo sin técnica,0,174.655
+cpu multihilo,prioridad baja,0,93.683
+cpu multihilo,carril reservado,0,153.036
+cpu multihilo,prioridad baja,1,102.164
+cpu multihilo,carril reservado,1,152.802
+cpu multihilo,fondo sin técnica,1,164.020
+cpu multihilo,carril reservado,2,154.797
+cpu multihilo,fondo sin técnica,2,149.431
+cpu multihilo,prioridad baja,2,101.851
+cpu multihilo,fondo sin técnica,3,160.611
+cpu multihilo,prioridad baja,3,93.841
+cpu multihilo,carril reservado,3,153.116
+cpu multihilo,prioridad baja,4,94.164
+cpu multihilo,carril reservado,4,152.974
+cpu multihilo,fondo sin técnica,4,166.537
+cpu multihilo,carril reservado,5,153.230
+cpu multihilo,fondo sin técnica,5,176.225
+cpu multihilo,prioridad baja,5,154.629
+cpu multihilo,fondo sin técnica,6,168.686
+cpu multihilo,prioridad baja,6,107.737
+cpu multihilo,carril reservado,6,157.812
+cpu multihilo,prioridad baja,7,155.107
+cpu multihilo,carril reservado,7,155.045
+cpu multihilo,fondo sin técnica,7,161.749
+cpu multihilo,carril reservado,8,155.014
+cpu multihilo,fondo sin técnica,8,150.009
+cpu multihilo,prioridad baja,8,105.751
+cpu multihilo,fondo sin técnica,9,157.347
+cpu multihilo,prioridad baja,9,99.387
+cpu multihilo,carril reservado,9,158.624
