@@ -9,6 +9,7 @@ sencilla de estilo banca móvil.
   efectos visuales y privacidad básica. Cada ajuste se puede deshacer.
 - **Perfiles:** Equilibrado, Gaming y Ligero, con enlaces a sus fuentes.
 - **Gráfica:** límite de potencia, offsets de núcleo y memoria, ventilador y perfiles.
+- **Medir:** pruebas de rendimiento que comparan los planes y restauran tus ajustes al terminar.
 
 ## Cómo usarla
 1. Instala [Node.js](https://nodejs.org) 22 o superior.

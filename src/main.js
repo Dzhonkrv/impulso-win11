@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -11,7 +11,13 @@ const { createGpu } = require('./core/gpu');
 const { createNvmlDriver } = require('./core/nvml');
 const { SOURCES, WINDOWS_PROFILES, GPU_PROFILES, gpuSettings } = require('./core/profiles');
 const { scanTemp, cleanTemp } = require('./core/temp');
+const { createMeasure } = require('./measure');
 
+// En PCs con dos gráficas, usar la dedicada para las pruebas.
+app.commandLine.appendSwitch('force_high_performance_gpu');
+
+let win;
+let measure;
 let gpu;
 let engine;
 let isAdmin = false;
@@ -59,7 +65,19 @@ const takeNote = () => {
   return note;
 };
 
+const CHANGES = ['setTweak', 'applyProfile', 'gpuApply', 'gpuProfile', 'gpuReset', 'elevate'];
+
 const actions = {
+  benchStart: (kind, mode) => measure.start(kind, mode),
+  benchCancel: () => measure.cancel(),
+  benchStatus: () => measure.status(),
+  async benchExport() {
+    const csv = measure.csv();
+    const { filePath } = await dialog.showSaveDialog(win, { defaultPath: 'impulso-medidas.csv',
+      filters: [{ name: 'CSV', extensions: ['csv'] }] });
+    if (filePath) fs.writeFileSync(filePath, `\ufeff${csv}`);
+    return !!filePath;
+  },
   async state() {
     return {
       user: os.userInfo().username,
@@ -119,15 +137,23 @@ const actions = {
 };
 
 function createWindow() {
-  const win = new BrowserWindow({
+  win = new BrowserWindow({
     width: 1100, height: 780, minWidth: 820, minHeight: 600,
     backgroundColor: '#f4f2f8', autoHideMenuBar: true, title: 'Impulso',
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true,
+      backgroundThrottling: false },
   });
   win.removeMenu();
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (e) => e.preventDefault());
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  // No cerrar con los ajustes a medias: cancelar, restaurar y cerrar después.
+  win.on('close', (event) => {
+    if (!measure.status().running) return;
+    event.preventDefault();
+    measure.cancel();
+    measure.done().finally(() => win.close());
+  });
 }
 
 app.whenReady().then(async () => {
@@ -136,9 +162,14 @@ app.whenReady().then(async () => {
   try { gpu = createGpu(createNvmlDriver()); } catch (e) {
     gpu = createGpu(null, `No se puede controlar la gráfica: ${e.message}. Solo se admite NVIDIA.`);
   }
+  measure = createMeasure({ gpu, engine, isAdmin: () => isAdmin,
+    file: path.join(app.getPath('userData'), 'medidas.json'), window: () => win });
   for (const [name, action] of Object.entries(actions)) {
     ipcMain.handle(name, async (_event, ...args) => {
-      try { return { ok: true, data: await action(...args) }; }
+      try {
+        if (CHANGES.includes(name) && measure.status().running) throw new Error('Hay una medición en curso');
+        return { ok: true, data: await action(...args) };
+      }
       catch (e) { return { ok: false, error: e.message }; }
     });
   }

@@ -58,6 +58,19 @@ function createGpu(driver, reason) {
       if (s.fans > 0) autoFan();
     },
 
+    snapshot() {
+      const s = driver.read();
+      return { power: s.power?.value, core: s.core?.value, mem: s.mem?.value, fan: manualFan ? s.fan : null };
+    },
+
+    // Escribe los valores leídos tal cual, aunque estén fuera de los límites de la app.
+    restore({ power, core, mem, fan }) {
+      if (power != null) driver.setPower(power);
+      if (core != null) driver.setCoreOffset(core);
+      if (mem != null) driver.setMemOffset(mem);
+      if (fan != null) { driver.setFan(fan); manualFan = true; } else if (driver.read().fans > 0) autoFan();
+    },
+
     releaseFan() {
       if (driver && manualFan) autoFan();
     },

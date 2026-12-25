@@ -1,0 +1,127 @@
+'use strict';
+// Ejecuta las comparaciones desde el proceso principal, para restaurar siempre los ajustes.
+const fs = require('node:fs');
+const { runComparison, frameStats, median, toCsv, MAX_TEMP } = require('./core/bench');
+const { measureCpu } = require('./core/bench-cpu');
+const { WINDOWS_PROFILES, GPU_PROFILES, gpuSettings } = require('./core/profiles');
+
+const MODES = {
+  quick: { rounds: 3, gpuSeconds: 10, warmup: 3, cpuSeconds: 6, cooldown: 45 },
+  full: { rounds: 5, gpuSeconds: 40, warmup: 10, cpuSeconds: 30, cooldown: 90 },
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function createMeasure({ gpu, engine, isAdmin, file, window }) {
+  let running = null;
+  let cancelled = false;
+  let progress = null;
+
+  const history = () => {
+    try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return []; }
+  };
+  const send = (data) => {
+    progress = data;
+    if (!window().isDestroyed()) window().webContents.send('bench-progress', data);
+  };
+  const page = (code) => window().webContents.executeJavaScript(code);
+
+  async function wait(seconds, ready = () => false) {
+    for (let i = 0; i < seconds * 2 && !cancelled && !ready(); i++) await sleep(500);
+  }
+
+  // Comparación de la gráfica, o una sola medida de los ajustes actuales (kind 'now').
+  async function gpuHooks(kind, mode) {
+    const info = gpu.info();
+    if (!info.available) throw new Error(info.reason);
+    if (kind === 'gpu' && !isAdmin()) throw new Error('Para comparar perfiles de gráfica abre Impulso como administrador');
+    const { steps, renderer } = await page('window.gpuTest.calibrate()');
+    if (!/nvidia/i.test(renderer)) {
+      throw new Error(`La prueba no se está ejecutando en la NVIDIA sino en: ${renderer || 'desconocida'}. Asigna Impulso a "Alto rendimiento" en Configuración > Gráficos.`);
+    }
+    const startTemp = info.temp;
+    const plans = [{ id: 'base', name: 'Tus ajustes actuales' },
+      ...(kind === 'gpu' ? GPU_PROFILES.map((p) => ({ id: p.id, name: p.name })) : [])];
+    return {
+      plans,
+      hooks: {
+        snapshot: async () => (kind === 'gpu' ? gpu.snapshot() : null),
+        restore: async (s) => { if (s) gpu.restore(s); },
+        apply: async (plan) => gpu.apply(gpuSettings(plan.id, gpu.info())),
+        // Enfriar hasta cerca de la temperatura inicial para que todos partan igual.
+        settle: () => wait(mode.cooldown, () => gpu.info().temp <= startTemp + 4),
+        async measure() {
+          const temps = [];
+          const clocks = [];
+          const timer = setInterval(() => {
+            const now = gpu.info();
+            temps.push(now.temp);
+            clocks.push(now.coreClock);
+          }, 500);
+          try {
+            const run = await page(`window.gpuTest.run(${JSON.stringify({ steps, seconds: mode.gpuSeconds, warmup: mode.warmup })})`);
+            const { fps, low } = frameStats(run.times);
+            return { metrics: { fps, low, vram: run.vram, clock: median(clocks) }, maxTemp: Math.max(...temps) };
+          } finally {
+            clearInterval(timer);
+          }
+        },
+      },
+    };
+  }
+
+  function windowsHooks(mode) {
+    // HAGS necesita reiniciar, así que no se puede medir.
+    const profiles = WINDOWS_PROFILES.map((p) => ({ ...p, tweaks: p.tweaks.filter((t) => t !== 'hags') }));
+    const ids = [...new Set(profiles.flatMap((p) => p.tweaks))];
+    let before;
+    return {
+      plans: [{ id: 'base', name: 'Tus ajustes actuales' }, ...profiles],
+      hooks: {
+        snapshot: async () => { before = await engine.snapshot(ids); return before; },
+        restore: (s) => engine.restoreSnapshot(s),
+        async apply(plan) {
+          await engine.restoreSnapshot(before);
+          for (const id of plan.tweaks) await engine.apply(id);
+        },
+        settle: () => wait(5),
+        measure: async () => ({ metrics: await measureCpu(mode.cpuSeconds), maxTemp: null }),
+      },
+    };
+  }
+
+  async function execute(kind, modeName) {
+    const mode = MODES[modeName] || MODES.quick;
+    const { plans, hooks } = kind === 'windows' ? windowsHooks(mode) : await gpuHooks(kind, mode);
+    const report = await runComparison({
+      plans,
+      rounds: mode.rounds,
+      hooks: { ...hooks, progress: send, cancelled: () => cancelled },
+    });
+    report.kind = kind;
+    report.mode = modeName;
+    if (report.plans[0].metrics.fps || report.plans[0].metrics.cpu) {
+      fs.writeFileSync(file, JSON.stringify([report, ...history()].slice(0, 20), null, 2));
+    }
+    return report;
+  }
+
+  return {
+    async start(kind, modeName) {
+      if (running) throw new Error('Ya hay una medición en curso');
+      if (!['now', 'gpu', 'windows'].includes(kind)) throw new Error('Prueba desconocida');
+      cancelled = false;
+      running = execute(kind, modeName);
+      try { return await running; } finally { running = null; progress = null; }
+    },
+    cancel() { cancelled = true; },
+    done: () => running || Promise.resolve(),
+    status: () => ({ running: !!running, progress, last: history()[0] || null, maxTemp: MAX_TEMP }),
+    csv() {
+      const [last] = history();
+      if (!last) throw new Error('Todavía no hay medidas');
+      return toCsv(last);
+    },
+  };
+}
+
+module.exports = { createMeasure };

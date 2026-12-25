@@ -35,6 +35,7 @@ const stat = (title, value, detail) =>
 const gb = (bytes) => (bytes / 1024 ** 3).toFixed(1);
 
 const views = {
+  measure: () => measureView(),
   async home() {
     state = await api.state();
     const g = state.gpu;

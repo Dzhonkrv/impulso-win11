@@ -95,6 +95,27 @@ function createTweakEngine({ system, store, isAdmin = true }) {
       })));
     },
 
+    // Estado exacto de unos ajustes (y de la copia para deshacer) para dejarlo todo igual tras medir.
+    async snapshot(ids) {
+      const items = [];
+      for (const id of ids) {
+        const t = find(id);
+        items.push({ id, previous: t.scheme ? await system.getScheme()
+          : await Promise.all(t.ops.map((op) => system.get(op.path, op.name))) });
+      }
+      return { items, saved: store.load() };
+    },
+
+    async restoreSnapshot({ items, saved }) {
+      // El plan de energía se lee una vez: todas las entradas guardan el mismo.
+      for (const { id, previous } of items) {
+        const t = find(id);
+        if (t.admin && !isAdmin) continue;
+        await restore(t, previous);
+      }
+      store.save(saved);
+    },
+
     async apply(id) {
       const t = find(id);
       assertAllowed(t);
