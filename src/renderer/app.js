@@ -35,6 +35,7 @@ const stat = (title, value, detail) =>
 const gb = (bytes) => (bytes / 1024 ** 3).toFixed(1);
 
 const views = {
+  bios: () => biosView(),
   clean: () => cleanView(),
   measure: () => measureView(),
   async home() {
@@ -70,9 +71,9 @@ const views = {
   },
 
   async optimize() {
-    const list = await api.tweaks();
+    const [list, explain] = await Promise.all([api.tweaks(), api.explain()]);
     const categories = [...new Set(list.map((t) => t.category))];
-    return [await gamesSection(), categories.flatMap((category) => [
+    return [impactLegend(), await gamesSection(), categories.flatMap((category) => [
       h('h2', { textContent: category }),
       h('div', { className: 'card' }, list.filter((t) => t.category === category).map((t) => {
         const locked = t.admin && !state.isAdmin;
@@ -90,7 +91,8 @@ const views = {
         };
         return h('div', { className: 'row' },
           h('div', {}, h('h3', { textContent: t.title }),
-            h('p', { className: 'muted', textContent: t.desc + (locked ? ' Requiere administrador.' : '') })),
+            h('p', { className: 'muted', textContent: t.desc + (locked ? ' Requiere administrador.' : '') }),
+            explainBox(explain[t.id])),
           box);
       })),
     ])];
@@ -102,7 +104,9 @@ const views = {
     return [
       h('h2', { textContent: 'Elige tu perfil' }),
       h('p', { className: 'muted', textContent: 'Selección de Impulso basada en las fuentes enlazadas. Cada ajuste se puede deshacer en Optimizar.' }),
-      h('div', { className: 'grid' }, windows.map((p) => h('div', { className: 'card' },
+      totalProfiles(windows.filter((p) => p.total), titles),
+      h('h2', { textContent: 'Perfiles por uso' }),
+      h('div', { className: 'grid' }, windows.filter((p) => !p.total).map((p) => h('div', { className: 'card' },
         h('h3', { textContent: `${p.icon} ${p.name}` }),
         h('p', { className: 'muted', textContent: p.desc }),
         h('ul', { className: 'muted' }, p.tweaks.map((id) => h('li', { textContent: titles[id] }))),
@@ -169,6 +173,7 @@ const views = {
       h('h2', { textContent: info.name }),
       h('div', { className: 'card' },
         h('p', { className: 'muted', textContent: `${info.temp ?? '–'} °C · núcleo ${info.coreClock ?? '–'} MHz · memoria ${info.memClock ?? '–'} MHz` }),
+        sliderHelp(),
         info.power && slider('powerW', 'Límite de potencia', info.power.value, info.power.min, info.power.max, 'W'),
         info.core && slider('coreOffset', 'Offset de núcleo', info.core.value, info.core.min, info.core.max, 'MHz'),
         info.mem && slider('memOffset', 'Offset de memoria', info.mem.value, info.mem.min, info.mem.max, 'MHz'),
@@ -179,8 +184,10 @@ const views = {
       h('h2', { textContent: 'Configuraciones recomendadas' }),
       h('div', { className: 'grid' }, presets.map((p) => {
         const use = button('Usar', async () => {
-          await api.gpuProfile(p.id);
-          toast(`Perfil "${p.name}" aplicado.`);
+          if (p.verify && !confirm('Overclock fuerte: se probará 5 minutos sin que uses el PC. Si falla, se deshace. Puede haber un cuelgue; en ese caso reinicia y todo vuelve a la normalidad. ¿Continuar?')) return;
+          if (p.verify) toast('Probando 5 minutos. No uses el PC.');
+          const { stability } = await api.gpuProfile(p.id);
+          toast(stability ? ultraMessage(stability) : `Perfil "${p.name}" aplicado.`);
           await show('gpu');
         });
         use.disabled = locked;

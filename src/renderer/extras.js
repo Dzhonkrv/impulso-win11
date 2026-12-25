@@ -92,7 +92,7 @@ function chart(label, unit, key, max) {
 }
 
 async function gpuExtras(info, inputs, manual, locked) {
-  const [mine, curve] = await Promise.all([api.myList(), api.curveGet()]);
+  const [mine, curve, curves] = await Promise.all([api.myList(), api.curveGet(), api.curves()]);
   const charts = [
     chart('Temperatura', '°C', 'temp', 100),
     chart('Núcleo', 'MHz', 'coreClock', info.maxCoreClock || 2500),
@@ -105,16 +105,6 @@ async function gpuExtras(info, inputs, manual, locked) {
   };
   sample(info);
   timer = setInterval(() => guard(async () => sample(await api.gpuInfo())), 2000);
-
-  const select = h('select', { ariaLabel: 'Curva de ventilador', disabled: locked },
-    [['off', 'Automática del fabricante'], ['quiet', 'Silenciosa'], ['normal', 'Normal'], ['cool', 'Fresca']]
-      .map(([value, textContent]) => h('option', { value, textContent })));
-  select.value = curve || 'off';
-  select.onchange = () => guard(async () => {
-    await api.curveSet(select.value);
-    toast(select.value === 'off' ? 'Ventilador en automático.' : 'Curva activada mientras Impulso esté abierto.');
-    await show('gpu');
-  });
 
   const name = h('input', { type: 'text', placeholder: 'Nombre del perfil', maxLength: 30, ariaLabel: 'Nombre del perfil' });
   const save = button('Guardar lo que ves', async () => {
@@ -129,9 +119,7 @@ async function gpuExtras(info, inputs, manual, locked) {
   return [
     h('h2', { textContent: 'Monitor en vivo' }),
     h('div', { className: 'grid' }, charts.map((c) => c.el)),
-    info.fans > 0 && h('h2', { textContent: 'Curva de ventilador' }),
-    info.fans > 0 && h('div', { className: 'card' },
-      h('p', { className: 'muted', textContent: 'Ajusta la velocidad según la temperatura y llega al 100 % a 80 °C. Funciona solo con Impulso abierto.' }), select),
+    ...(info.fans > 0 ? curveSection(curves, curve, info, locked) : []),
     h('h2', { textContent: 'Mis perfiles' }),
     h('div', { className: 'card' },
       mine.map((p) => line(p.name, Object.entries(p.settings).map(([k, v]) => `${({ powerW: 'potencia', coreOffset: 'núcleo', memOffset: 'memoria', clockCap: 'tope', fanPct: 'ventilador' })[k]} ${v === 'none' ? 'sin tope' : v === 'auto' ? 'automático' : v}`).join(' · '),

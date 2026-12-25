@@ -88,6 +88,7 @@ test('tras medir, ajustes de Windows y copia para deshacer quedan igual', async 
       get: async (p, n) => values.get(n) ?? null,
       set: async (p, n, type, value) => values.set(n, { type, value }),
       remove: async (p, n) => values.delete(n),
+      getPower: async () => null,
       getScheme: async () => scheme,
       setScheme: async (g) => { scheme = g; },
     },

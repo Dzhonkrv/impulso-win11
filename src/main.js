@@ -16,7 +16,9 @@ const { createGames } = require('./core/games');
 const { createStartup } = require('./core/startup');
 const { createCleanup } = require('./core/cleanup');
 const { createMyProfiles } = require('./core/my-profiles');
-const { curveSpeed } = require('./core/fan-curve');
+const { curveSpeed, cleanPoints, CURVES } = require('./core/fan-curve');
+const { EXPLAIN } = require('./core/explain');
+const { applyVerified } = require('./core/safe-apply');
 const { readHealth } = require('./core/health');
 
 // En PCs con dos gráficas, usar la dedicada para las pruebas.
@@ -27,7 +29,7 @@ let games;
 let startup;
 let cleanup;
 let mine;
-let curve = null;
+let curve = null; // { id, points }
 let measure;
 let capture;
 let gpu;
@@ -78,7 +80,7 @@ const takeNote = () => {
 };
 
 const CHANGES = ['setTweak', 'applyProfile', 'gpuApply', 'gpuProfile', 'gpuReset', 'elevate',
-  'myApply', 'curveSet', 'startupSet', 'gamesAdd', 'gamesRemove', 'cleanRun'];
+  'myApply', 'curveSet', 'undoProfile', 'profileGpu', 'rebootBios', 'startupSet', 'gamesAdd', 'gamesRemove', 'cleanRun'];
 
 const setGpu = (settings) => {
   if (settings.fanPct !== undefined && settings.fanPct !== null) curve = null;
@@ -90,14 +92,58 @@ function followCurve() {
   if (!curve || measure.comparing()) return;
   try {
     const { temp } = gpu.info();
-    gpu.followCurve(curveSpeed(curve, temp));
+    gpu.followCurve(curveSpeed(curve.points, temp));
   } catch {
     curve = null;
     try { gpu.releaseFan(); } catch { /* sin permisos */ }
   }
 }
 
+// Overclock fuerte: solo se queda si supera 5 minutos de prueba.
+async function ultraGpu() {
+  if (!isAdmin) throw new Error('Abre Impulso como administrador');
+  if (capture.status().phase) throw new Error('Hay una captura de juego en curso');
+  return applyVerified({
+    snapshot: () => gpu.snapshot(),
+    apply: () => setGpu(gpuSettings('ultra', gpu.info())),
+    test: () => measure.stability(5),
+    restore: (before) => gpu.restore(before),
+  });
+}
+
+function setCurve(id, speeds) {
+  if (id === 'off') { curve = null; gpu.apply({ fanPct: 'auto' }); return; }
+  if (!isAdmin) throw new Error('Abre Impulso como administrador para controlar el ventilador');
+  const points = id === 'custom' ? cleanPoints(speeds) : CURVES[id]?.points;
+  if (!points) throw new Error('Curva desconocida');
+  curve = { id, points };
+  followCurve();
+}
+
 const actions = {
+  explain: () => EXPLAIN,
+  curves: () => CURVES,
+  async undoProfile(id) {
+    const profile = WINDOWS_PROFILES.find((p) => p.id === id);
+    if (!profile) throw new Error('Perfil desconocido');
+    const result = await engine.revertApplied(profile.tweaks);
+    if (isAdmin && profile.total && gpu.info().available) { curve = null; gpu.reset(); }
+    return result;
+  },
+  // Gráfica y ventilador de los perfiles Full y Ultra.
+  async profileGpu(id) {
+    const profile = WINDOWS_PROFILES.find((p) => p.id === id);
+    if (!profile?.total) throw new Error('Perfil desconocido');
+    let stability = null;
+    if (profile.gpu === 'ultra') stability = await ultraGpu();
+    else setGpu(gpuSettings(profile.gpu, gpu.info()));
+    setCurve(profile.curve);
+    return { stability };
+  },
+  async rebootBios() {
+    if (!isAdmin) throw new Error('Abre Impulso como administrador para reiniciar a la BIOS');
+    await system.rebootToBios();
+  },
   captureProcesses: () => capture.processes(),
   captureStart(pid, label) {
     if (measure.status().running) throw new Error('Hay una medición en curso');
@@ -123,14 +169,8 @@ const actions = {
   mySave: (name, settings) => mine.save(name, settings),
   myRemove: (name) => mine.remove(String(name)),
   myApply: (name) => setGpu(mine.get(String(name))),
-  curveSet(name) {
-    if (name === 'off') { curve = null; gpu.apply({ fanPct: 'auto' }); return; }
-    if (!isAdmin) throw new Error('Abre Impulso como administrador para controlar el ventilador');
-    curveSpeed(name, 50);
-    curve = name;
-    followCurve();
-  },
-  curveGet: () => curve,
+  curveSet: (id, speeds) => setCurve(String(id), speeds),
+  curveGet: () => curve?.id || null,
   stability(minutes) {
     if (capture.status().phase) throw new Error('Hay una captura de juego en curso');
     return measure.stability(minutes);
@@ -178,7 +218,11 @@ const actions = {
     const s = settings || {};
     setGpu({ powerW: s.powerW, coreOffset: s.coreOffset, memOffset: s.memOffset, clockCap: s.clockCap, fanPct: s.fanPct });
   },
-  gpuProfile(id) { setGpu(gpuSettings(id, gpu.info())); },
+  async gpuProfile(id) {
+    if (id === 'ultra') return { stability: await ultraGpu() };
+    setGpu(gpuSettings(id, gpu.info()));
+    return { stability: null };
+  },
   gpuReset() { curve = null; gpu.reset(); },
   async open(target) {
     const pages = { startup: 'ms-settings:startupapps', graphics: 'ms-settings:display-advancedgraphics',

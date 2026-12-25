@@ -24,6 +24,10 @@ const SOURCES = {
     url: 'https://docs.nvidia.com/deploy/nvml-api/latest/api/group__nvmlDeviceCommands.html' },
 };
 
+const FULL = ['game-mode', 'game-dvr', 'windowed-games', 'hags', 'power-high', 'mouse-accel', 'transparency',
+  'animations', 'ads-id', 'suggestions', 'tailored', 'web-search', 'background-apps', 'p2p-updates',
+  'startup-delay', 'menu-delay', 'sticky-keys', 'edge-background', 'widgets', 'telemetry'];
+
 const WINDOWS_PROFILES = [
   { id: 'balanced', name: 'Equilibrado', icon: '⚖️', gpu: 'stock',
     desc: 'Para el día a día: menos anuncios y juegos sin grabación de fondo.',
@@ -37,6 +41,13 @@ const WINDOWS_PROFILES = [
     desc: 'Menos efectos y menos calor.',
     tweaks: ['transparency', 'animations', 'ads-id', 'suggestions', 'tailored', 'power-balanced'],
     sources: ['gearRank'] },
+  { id: 'full', name: 'Full optimización', icon: '🚀', gpu: 'gaming', curve: 'gaming', total: true,
+    desc: 'Todo lo recomendable de Windows más gráfica y ventilador para jugar.',
+    tweaks: FULL, sources: ['microsoft', 'windowsGuide', 'gearRank'] },
+  { id: 'ultra', name: 'Ultra extrema', icon: '🔥', gpu: 'ultra', curve: 'cool', total: true,
+    desc: 'El máximo posible: más calor, ruido y consumo. La gráfica se prueba 5 minutos y vuelve atrás si falla.',
+    tweaks: [...FULL, 'power-throttling', 'usb-power', 'pcie-power', 'core-parking', 'cpu-min'],
+    sources: ['ocStability', 'ocNet', 'hwbot'] },
 ];
 
 // powerPct es relativo al límite de fábrica; 'max' usa el máximo del driver.
@@ -50,6 +61,8 @@ const GPU_PROFILES = [
     powerPct: 0.85, coreOffset: 75, memOffset: 200 },
   { id: 'gaming', name: 'Gaming', icon: '🚀', desc: 'Potencia máxima y overclock moderado.',
     powerPct: 'max', coreOffset: 100, memOffset: 400 },
+  { id: 'ultra', name: 'Ultra', icon: '🔥', desc: 'Overclock fuerte. Se prueba 5 minutos y se deshace si falla.',
+    powerPct: 'max', coreOffset: 150, memOffset: 800, verify: true },
 ];
 
 function gpuSettings(profileId, info) {

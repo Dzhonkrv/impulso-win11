@@ -40,6 +40,21 @@ const system = {
   async setScheme(guid) {
     await run('powercfg.exe', ['/setactive', guid]);
   },
+  async getPower(scheme, sub, setting) {
+    try {
+      // Los dos últimos valores hexadecimales son: con corriente y con batería.
+      const out = await run('powercfg.exe', ['/qh', scheme, sub, setting]);
+      const hex = out.match(/0x[0-9a-f]{8}/gi) || [];
+      return hex.length >= 2 ? Number(hex.at(-2)) : null;
+    } catch { return null; }
+  },
+  async setPower(scheme, sub, setting, value) {
+    await run('powercfg.exe', ['/setacvalueindex', scheme, sub, setting, String(value)]);
+    if ((await system.getScheme()) === scheme) await run('powercfg.exe', ['/setactive', scheme]);
+  },
+  async rebootToBios() {
+    await run('shutdown.exe', ['/r', '/fw', '/t', '10']);
+  },
   async isAdmin() {
     try { await run('fltmc.exe', []); return true; } catch { return false; }
   },

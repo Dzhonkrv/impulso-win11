@@ -20,6 +20,7 @@ function fakes(initial = {}, failOn) {
       values.set(`${p}|${n}`, { type, value });
     },
     async remove(p, n) { values.delete(`${p}|${n}`); },
+    async getPower() { return null; },
     async getScheme() { return scheme; },
     async setScheme(g) { scheme = g; },
   };

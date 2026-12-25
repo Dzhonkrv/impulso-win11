@@ -23,6 +23,7 @@ function fakeSystem(initial = {}) {
     set: async (k, n, type, value) => { of(k).set(n, { type, value }); },
     remove: async (k, n) => { of(k).delete(n); },
     list: async (k) => [...of(k)].map(([name, v]) => ({ name, ...v })),
+    getPower: async () => null,
     getScheme: async () => 'x',
     setScheme: async () => {},
   };

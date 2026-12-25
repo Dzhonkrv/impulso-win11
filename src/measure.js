@@ -5,6 +5,7 @@ const { runComparison, frameStats, median, toCsv, MAX_TEMP } = require('./core/b
 const { measureCpu } = require('./core/bench-cpu');
 const { WINDOWS_PROFILES, GPU_PROFILES, gpuSettings } = require('./core/profiles');
 const { driverResetsSince } = require('./core/health');
+const { TWEAKS } = require('./core/tweaks');
 
 const MODES = {
   quick: { rounds: 3, gpuSeconds: 10, warmup: 3, cpuSeconds: 6, cooldown: 45 },
@@ -42,7 +43,7 @@ function createMeasure({ gpu, engine, isAdmin, file, window }) {
     }
     const startTemp = info.temp;
     const plans = [{ id: 'base', name: 'Tus ajustes actuales' },
-      ...(kind === 'gpu' ? GPU_PROFILES.map((p) => ({ id: p.id, name: p.name })) : [])];
+      ...(kind === 'gpu' ? GPU_PROFILES.filter((p) => !p.verify).map((p) => ({ id: p.id, name: p.name })) : [])];
     return {
       plans,
       hooks: {
@@ -73,7 +74,8 @@ function createMeasure({ gpu, engine, isAdmin, file, window }) {
 
   function windowsHooks(mode) {
     // HAGS necesita reiniciar, así que no se puede medir.
-    const profiles = WINDOWS_PROFILES.map((p) => ({ ...p, tweaks: p.tweaks.filter((t) => t !== 'hags') }));
+    const skip = new Set(TWEAKS.filter((t) => t.id === 'hags' || (t.admin && !isAdmin())).map((t) => t.id));
+    const profiles = WINDOWS_PROFILES.map((p) => ({ id: p.id, name: p.name, tweaks: p.tweaks.filter((t) => !skip.has(t)) }));
     const ids = [...new Set(profiles.flatMap((p) => p.tweaks))];
     let before;
     return {
