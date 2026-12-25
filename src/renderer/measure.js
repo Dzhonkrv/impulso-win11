@@ -61,17 +61,32 @@ async function measureView() {
   gpuButtons.forEach((b) => { b.disabled = !state.isAdmin; });
 
   const last = status.last;
+  const st = status.stability;
+  const stable = (minutes) => async () => {
+    const run = api.stability(minutes);
+    await show('measure');
+    try { await run; } finally { await show('measure'); }
+  };
   return [
     h('h2', { textContent: 'Pruebas de rendimiento' }),
     h('div', { className: 'grid' },
       card('Medir ahora', 'Mide la gráfica tal como está, sin cambiar nada.',
         button('Medir (≈ 1 min)', start('now', 'quick'))),
+      card('Prueba de estabilidad', 'Carga continua con tus ajustes actuales; busca píxeles erróneos y reinicios del driver. Hazla tras cada cambio de overclock.',
+        button('5 minutos', stable(5)), button('20 minutos', stable(20), 'ghost')),
       card('Comparar perfiles de gráfica', state.isAdmin ? 'Fábrica, Silencio, Eficiencia y Gaming.' : 'Requiere abrir Impulso como administrador.',
         gpuButtons),
       card('Comparar perfiles de Windows', 'Procesador y RAM. HAGS no se incluye porque requiere reiniciar.',
         button('Rápida (≈ 3 min)', start('windows', 'quick', warn)),
         button('Exhaustiva (≈ 15 min)', start('windows', 'full', warn), 'ghost'))),
     h('p', { className: 'muted', textContent: 'Carga sintética: sirve para comparar planes, no predice los FPS de un juego. Tu tarjeta puede no informar del consumo, así que no se miden vatios.' }),
+    st && h('h2', { textContent: 'Estabilidad' }),
+    st && h('div', { className: 'card' },
+      h('div', { className: `big ${st.stable ? 'mejor' : 'peor'}`, textContent: st.stable ? 'Sin fallos' : (st.stopped || 'Inestable') }),
+      h('p', { className: 'muted', textContent: `${Math.round(st.seconds / 60)} min · ${st.errors} fotogramas erróneos · ${st.resets} reinicios del driver · máximo ${st.maxTemp} °C` }),
+      h('p', { className: 'muted', textContent: st.stable
+        ? 'Superarla no lo garantiza todo: prueba también tus juegos.'
+        : 'Baja el núcleo 15–25 MHz y la memoria 100–200 MHz, y repite.' })),
     last && h('h2', { textContent: `Último resultado · ${new Date(last.date).toLocaleString('es')}` }),
     last?.stopped && h('div', { className: 'warn', textContent: `${last.stopped} Resultado incompleto.` }),
     last && h('p', { className: 'muted', textContent: `Temperatura máxima: ${last.plans.map((p) => `${p.name} ${p.maxTemp ?? '–'} °C`).join(' · ')}` }),

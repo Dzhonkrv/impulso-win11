@@ -37,6 +37,9 @@ function createNvmlDriver() {
     numFans: fn('int nvmlDeviceGetNumFans(void *d, _Out_ uint *n)'),
     fanSpeed: fn('int nvmlDeviceGetFanSpeed(void *d, _Out_ uint *pct)'),
     setFan: fn('int nvmlDeviceSetFanSpeed_v2(void *d, uint fan, uint pct)'),
+    maxClock: fn('int nvmlDeviceGetMaxClockInfo(void *d, int type, _Out_ uint *mhz)'),
+    lockClocks: fn('int nvmlDeviceSetGpuLockedClocks(void *d, uint min, uint max)'),
+    unlockClocks: fn('int nvmlDeviceResetGpuLockedClocks(void *d)'),
     autoFan: fn('int nvmlDeviceSetDefaultFanSpeed_v2(void *d, uint fan)'),
   };
 
@@ -79,6 +82,7 @@ function createNvmlDriver() {
         temp: read(api.temp, 0),
         fan: read(api.fanSpeed),
         fans: read(api.numFans) || 0,
+        maxCoreClock: read(api.maxClock, CLOCK_GRAPHICS),
         coreClock: read(api.clock, CLOCK_GRAPHICS),
         memClock: read(api.clock, CLOCK_MEM),
         powerUsage: watts(read(api.usage)),
@@ -93,6 +97,8 @@ function createNvmlDriver() {
     setPower(w) { write(api.setLimit, 'el límite de potencia', w * 1000); },
     setCoreOffset(mhz) { write(api.setOffset, 'el offset de núcleo', offsetInfo(CLOCK_GRAPHICS, mhz)); },
     setMemOffset(mhz) { write(api.setOffset, 'el offset de memoria', offsetInfo(CLOCK_MEM, mhz)); },
+    setClockCap(mhz) { write(api.lockClocks, 'el tope de frecuencia', 210, mhz); },
+    resetClockCap() { write(api.unlockClocks, 'el tope de frecuencia'); },
     setFan(pct) {
       const n = read(api.numFans) || 0;
       for (let i = 0; i < n; i++) write(api.setFan, 'el ventilador', i, pct);

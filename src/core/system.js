@@ -21,6 +21,12 @@ const system = {
     const [, type, raw] = match;
     return { type, value: type === 'REG_DWORD' ? Number(raw) : raw };
   },
+  async list(key) {
+    let out;
+    try { out = await run('reg.exe', ['query', key]); } catch { return []; }
+    return [...out.matchAll(/^ {4}(.+?) {4}(REG_[A-Z_]+) {4}(.*?)\r?$/gm)]
+      .map(([, name, type, value]) => ({ name, type, value }));
+  },
   async set(key, name, type, value) {
     await run('reg.exe', ['add', key, '/v', name, '/t', type, '/d', String(value), '/f']);
   },

@@ -10,13 +10,23 @@ const { createTweakEngine } = require('./core/tweaks');
 const { createGpu } = require('./core/gpu');
 const { createNvmlDriver } = require('./core/nvml');
 const { SOURCES, WINDOWS_PROFILES, GPU_PROFILES, gpuSettings } = require('./core/profiles');
-const { scanTemp, cleanTemp } = require('./core/temp');
 const { createMeasure } = require('./measure');
+const { createGames } = require('./core/games');
+const { createStartup } = require('./core/startup');
+const { createCleanup } = require('./core/cleanup');
+const { createMyProfiles } = require('./core/my-profiles');
+const { curveSpeed } = require('./core/fan-curve');
+const { readHealth } = require('./core/health');
 
 // En PCs con dos gráficas, usar la dedicada para las pruebas.
 app.commandLine.appendSwitch('force_high_performance_gpu');
 
 let win;
+let games;
+let startup;
+let cleanup;
+let mine;
+let curve = null;
 let measure;
 let gpu;
 let engine;
@@ -24,12 +34,12 @@ let isAdmin = false;
 let restorePointNote = null;
 let restorePointTried = false;
 
-function makeStore() {
-  const file = path.join(app.getPath('userData'), 'copia-ajustes.json');
+function makeStore(name = 'copia-ajustes.json', empty = {}) {
+  const file = path.join(app.getPath('userData'), name);
   return {
     load() {
       try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) {
-        if (e.code === 'ENOENT') return {};
+        if (e.code === 'ENOENT') return structuredClone(empty);
         throw new Error(`La copia de seguridad está dañada: ${file}`);
       }
     },
@@ -65,9 +75,53 @@ const takeNote = () => {
   return note;
 };
 
-const CHANGES = ['setTweak', 'applyProfile', 'gpuApply', 'gpuProfile', 'gpuReset', 'elevate'];
+const CHANGES = ['setTweak', 'applyProfile', 'gpuApply', 'gpuProfile', 'gpuReset', 'elevate',
+  'myApply', 'curveSet', 'startupSet', 'gamesAdd', 'gamesRemove', 'cleanRun'];
+
+const setGpu = (settings) => {
+  if (settings.fanPct !== undefined && settings.fanPct !== null) curve = null;
+  gpu.apply(settings);
+};
+
+// Ventilador según temperatura mientras la app está abierta.
+function followCurve() {
+  if (!curve || measure.comparing()) return;
+  try {
+    const { temp } = gpu.info();
+    gpu.followCurve(curveSpeed(curve, temp));
+  } catch {
+    curve = null;
+    try { gpu.releaseFan(); } catch { /* sin permisos */ }
+  }
+}
 
 const actions = {
+  health: () => readHealth(),
+  gamesList: () => games.list(),
+  async gamesAdd() {
+    const { filePaths } = await dialog.showOpenDialog(win, { title: 'Elige el .exe del juego',
+      properties: ['openFile'], filters: [{ name: 'Programas', extensions: ['exe'] }] });
+    if (filePaths[0]) await games.add(filePaths[0]);
+    return !!filePaths[0];
+  },
+  gamesRemove: (exe) => games.remove(String(exe)),
+  startupList: () => startup.list(),
+  startupSet: (id, on) => startup.set(String(id), on === true),
+  cleanList: () => cleanup.list(),
+  cleanRun: (ids) => cleanup.run([].concat(ids).map(String)),
+  myList: () => mine.list(),
+  mySave: (name, settings) => mine.save(name, settings),
+  myRemove: (name) => mine.remove(String(name)),
+  myApply: (name) => setGpu(mine.get(String(name))),
+  curveSet(name) {
+    if (name === 'off') { curve = null; gpu.apply({ fanPct: 'auto' }); return; }
+    if (!isAdmin) throw new Error('Abre Impulso como administrador para controlar el ventilador');
+    curveSpeed(name, 50);
+    curve = name;
+    followCurve();
+  },
+  curveGet: () => curve,
+  stability: (minutes) => measure.stability(minutes),
   benchStart: (kind, mode) => measure.start(kind, mode),
   benchCancel: () => measure.cancel(),
   benchStatus: () => measure.status(),
@@ -106,12 +160,10 @@ const actions = {
   },
   gpuApply(settings) {
     const s = settings || {};
-    gpu.apply({ powerW: s.powerW, coreOffset: s.coreOffset, memOffset: s.memOffset, fanPct: s.fanPct });
+    setGpu({ powerW: s.powerW, coreOffset: s.coreOffset, memOffset: s.memOffset, clockCap: s.clockCap, fanPct: s.fanPct });
   },
-  gpuProfile(id) { gpu.apply(gpuSettings(id, gpu.info())); },
-  gpuReset() { gpu.reset(); },
-  tempScan: () => scanTemp(os.tmpdir()),
-  tempClean: () => cleanTemp(os.tmpdir()),
+  gpuProfile(id) { setGpu(gpuSettings(id, gpu.info())); },
+  gpuReset() { curve = null; gpu.reset(); },
   async open(target) {
     const pages = { startup: 'ms-settings:startupapps', graphics: 'ms-settings:display-advancedgraphics',
       storage: 'ms-settings:storagesense' };
@@ -119,6 +171,8 @@ const actions = {
     if (url) await shell.openExternal(url);
   },
   elevate() {
+    // El .exe portable se ejecuta desde una copia temporal: hay que reabrir el original.
+    const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
     // Vuelve a abrir esta misma app pidiendo permiso de administrador (UAC).
     const quote = (v) => `'${v.replace(/'/g, "''")}'`;
     const args = app.isPackaged ? '' : ` -ArgumentList ${quote(`"${app.getAppPath()}"`)}`;
@@ -126,7 +180,7 @@ const actions = {
     // Solo se cierra esta ventana si el usuario acepta el aviso de Windows.
     return new Promise((resolve, reject) => {
       execFile(ps, ['-NoProfile', '-Command',
-        `Start-Process -FilePath ${quote(process.execPath)}${args} -Verb RunAs -ErrorAction Stop`],
+        `Start-Process -FilePath ${quote(exe)}${args} -Verb RunAs -ErrorAction Stop`],
       { windowsHide: true }, (error) => {
         if (error) return reject(new Error('No se concedió el permiso de administrador.'));
         setTimeout(() => app.quit(), 200);
@@ -139,6 +193,7 @@ const actions = {
 function createWindow() {
   win = new BrowserWindow({
     width: 1100, height: 780, minWidth: 820, minHeight: 600,
+    icon: path.join(__dirname, 'renderer', 'logo.png'),
     backgroundColor: '#f4f2f8', autoHideMenuBar: true, title: 'Impulso',
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true,
       backgroundThrottling: false },
@@ -162,6 +217,14 @@ app.whenReady().then(async () => {
   try { gpu = createGpu(createNvmlDriver()); } catch (e) {
     gpu = createGpu(null, `No se puede controlar la gráfica: ${e.message}. Solo se admite NVIDIA.`);
   }
+  games = createGames(system);
+  startup = createStartup({ system, isAdmin, folders: [
+    { hive: 'HKCU', dir: path.join(app.getPath('appData'), 'Microsoft\\Windows\\Start Menu\\Programs\\Startup') },
+    { hive: 'HKLM', dir: path.join(process.env.ProgramData || 'C:\\ProgramData', 'Microsoft\\Windows\\Start Menu\\Programs\\StartUp') },
+  ] });
+  cleanup = createCleanup();
+  mine = createMyProfiles(makeStore('mis-perfiles.json', []));
+  setInterval(followCurve, 2000);
   measure = createMeasure({ gpu, engine, isAdmin: () => isAdmin,
     file: path.join(app.getPath('userData'), 'medidas.json'), window: () => win });
   for (const [name, action] of Object.entries(actions)) {

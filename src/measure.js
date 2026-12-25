@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const { runComparison, frameStats, median, toCsv, MAX_TEMP } = require('./core/bench');
 const { measureCpu } = require('./core/bench-cpu');
 const { WINDOWS_PROFILES, GPU_PROFILES, gpuSettings } = require('./core/profiles');
+const { driverResetsSince } = require('./core/health');
 
 const MODES = {
   quick: { rounds: 3, gpuSeconds: 10, warmup: 3, cpuSeconds: 6, cooldown: 45 },
@@ -19,6 +20,7 @@ function createMeasure({ gpu, engine, isAdmin, file, window }) {
   const history = () => {
     try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return []; }
   };
+  let activeKind = null;
   const send = (data) => {
     progress = data;
     if (!window().isDestroyed()) window().webContents.send('bench-progress', data);
@@ -105,17 +107,60 @@ function createMeasure({ gpu, engine, isAdmin, file, window }) {
     return report;
   }
 
+  // Estabilidad de los ajustes actuales: carga continua buscando fallos. No cambia nada.
+  async function stabilityTest(minutes) {
+    const info = gpu.info();
+    if (!info.available) throw new Error(info.reason);
+    const { steps, renderer } = await page('window.gpuTest.calibrate()');
+    if (!/nvidia/i.test(renderer)) throw new Error('La prueba no se está ejecutando en la NVIDIA');
+    const started = new Date();
+    const total = (minutes * 60) / 10;
+    let errors = 0;
+    let maxTemp = 0;
+    let done = 0;
+    let stopped = null;
+    for (; done < total && !stopped; done++) {
+      send({ kind: 'stability', plan: `Estabilidad · ${errors} fallos`, round: 1, rounds: 1, step: done + 1, total });
+      try {
+        const chunk = await page(`window.gpuTest.stability(${JSON.stringify({ steps, seconds: 10, restart: done === 0 })})`);
+        errors += chunk.errors;
+      } catch (e) {
+        stopped = `La gráfica falló: ${e.message}`;
+      }
+      const temp = gpu.info().temp;
+      maxTemp = Math.max(maxTemp, temp);
+      if (temp >= MAX_TEMP) stopped = `Detenida: la gráfica llegó a ${MAX_TEMP} °C.`;
+      else if (cancelled) stopped = 'Cancelada por ti.';
+    }
+    const resets = await driverResetsSince(started).catch(() => 0);
+    return { date: started.toISOString(), seconds: done * 10, errors, resets, maxTemp, stopped,
+      stable: !errors && !resets && !stopped };
+  }
+
+  let lastStability = null;
+
   return {
+    async stability(minutes) {
+      if (running) throw new Error('Ya hay una medición en curso');
+      cancelled = false;
+      running = stabilityTest(minutes === 20 ? 20 : 5);
+      try {
+        lastStability = await running;
+        return lastStability;
+      } finally { running = null; progress = null; }
+    },
     async start(kind, modeName) {
       if (running) throw new Error('Ya hay una medición en curso');
       if (!['now', 'gpu', 'windows'].includes(kind)) throw new Error('Prueba desconocida');
       cancelled = false;
+      activeKind = kind;
       running = execute(kind, modeName);
-      try { return await running; } finally { running = null; progress = null; }
+      try { return await running; } finally { running = null; progress = null; activeKind = null; }
     },
     cancel() { cancelled = true; },
+    comparing: () => activeKind === 'gpu',
     done: () => running || Promise.resolve(),
-    status: () => ({ running: !!running, progress, last: history()[0] || null, maxTemp: MAX_TEMP }),
+    status: () => ({ running: !!running, progress, last: history()[0] || null, stability: lastStability, maxTemp: MAX_TEMP }),
     csv() {
       const [last] = history();
       if (!last) throw new Error('Todavía no hay medidas');

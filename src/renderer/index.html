@@ -9,7 +9,7 @@
 <body>
   <header>
     <div class="top">
-      <span class="avatar" id="avatar">I</span>
+      <img class="logo" src="logo.png" alt="Impulso">
       <button class="pill" id="admin" hidden>🔒 Abrir como administrador</button>
     </div>
     <h1 id="hello">Hola</h1>
@@ -19,12 +19,14 @@
       <button data-view="profiles"><span>✨</span>Perfiles</button>
       <button data-view="gpu"><span>🎛️</span>Gráfica</button>
       <button data-view="measure"><span>📊</span>Medir</button>
+      <button data-view="clean"><span>🧹</span>Limpiar</button>
     </nav>
   </header>
   <main id="view"></main>
   <div id="toast" role="status" hidden></div>
   <script src="gpu-test.js"></script>
   <script src="measure.js"></script>
+  <script src="extras.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

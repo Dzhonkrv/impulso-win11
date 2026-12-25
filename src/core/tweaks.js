@@ -1,5 +1,8 @@
 'use strict';
 
+const { getFlag, setFlag } = require('./flags');
+const { GAMES_KEY } = require('./games');
+
 const HIGH = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c';
 const BALANCED = '381b4222-f694-41f0-9685-ff5bb260df2e';
 
@@ -30,6 +33,18 @@ const TWEAKS = [
   { id: 'power-balanced', category: 'Energía', title: 'Plan equilibrado',
     desc: 'El plan recomendado por Windows para el uso diario.',
     scheme: BALANCED },
+  { id: 'windowed-games', category: 'Juegos', title: 'Optimizaciones para juegos en ventana',
+    desc: 'Menos latencia en juegos DirectX 10 y 11 en ventana o sin bordes. Reinicia el juego.',
+    ops: [{ path: GAMES_KEY, name: 'DirectXUserGlobalSettings', type: 'REG_SZ', flag: 'SwapEffectUpgradeEnable', on: '1', off: null }] },
+  { id: 'web-search', category: 'Segundo plano', title: 'Quitar resultados web del menú Inicio',
+    desc: 'La búsqueda muestra solo lo que hay en tu PC. Se nota al volver a iniciar sesión.', admin: true,
+    ops: [dword('HKCU\\Software\\Policies\\Microsoft\\Windows\\Explorer', 'DisableSearchBoxSuggestions', 1, null)] },
+  { id: 'background-apps', category: 'Segundo plano', title: 'Bloquear apps de la Store en segundo plano',
+    desc: 'Ahorra memoria. Las apps cerradas dejan de mandar notificaciones.', admin: true,
+    ops: [dword('HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy', 'LetAppsRunInBackground', 2, null)] },
+  { id: 'p2p-updates', category: 'Segundo plano', title: 'No compartir actualizaciones',
+    desc: 'Windows deja de enviar actualizaciones a otros PCs por tu conexión.', admin: true,
+    ops: [dword('HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization', 'DODownloadMode', 0, null)] },
   { id: 'mouse-accel', category: 'Juegos', title: 'Quitar aceleración del ratón',
     desc: 'El cursor se mueve igual sin importar la velocidad. Se nota al volver a iniciar sesión.',
     ops: [
@@ -67,11 +82,24 @@ function createTweakEngine({ system, store, isAdmin = true }) {
     if (tweak.admin && !isAdmin) throw new Error('Abre Impulso como administrador para cambiar este ajuste');
   };
 
+  const read = (current, op) => (op.flag ? getFlag(current?.value, op.flag) : current?.value);
+
+  // Escribe un valor (null = quitarlo) sin tocar otras opciones de la misma cadena.
+  async function write(op, value) {
+    let next = value;
+    if (op.flag) {
+      const current = await system.get(op.path, op.name);
+      next = setFlag(current?.value, op.flag, value) || null;
+    }
+    if (next === null) await system.remove(op.path, op.name);
+    else await system.set(op.path, op.name, op.type, next);
+  }
+
   async function isActive(t) {
     if (t.scheme) return (await system.getScheme()) === t.scheme;
     for (const op of t.ops) {
       const current = await system.get(op.path, op.name);
-      const value = current ? current.value : op.def;
+      const value = read(current, op) ?? op.def;
       if (String(value) !== String(op.on)) return false;
     }
     return true;
@@ -80,10 +108,11 @@ function createTweakEngine({ system, store, isAdmin = true }) {
   async function restore(t, previous) {
     if (t.scheme) return system.setScheme(previous);
     for (let i = 0; i < previous.length; i++) {
-      const { path, name } = t.ops[i];
+      const op = t.ops[i];
       const value = previous[i];
-      if (value) await system.set(path, name, value.type, value.value);
-      else await system.remove(path, name);
+      if (op.flag) await write(op, read(value, op));
+      else if (value) await system.set(op.path, op.name, value.type, value.value);
+      else await system.remove(op.path, op.name);
     }
   }
 
@@ -132,7 +161,7 @@ function createTweakEngine({ system, store, isAdmin = true }) {
         if (t.scheme) await system.setScheme(t.scheme);
         else {
           for (const op of t.ops) {
-            await system.set(op.path, op.name, op.type, op.on);
+            await write(op, op.on);
             done += 1;
           }
         }
@@ -154,7 +183,7 @@ function createTweakEngine({ system, store, isAdmin = true }) {
       } else if (t.scheme) {
         if (t.scheme !== BALANCED) await system.setScheme(BALANCED);
       } else {
-        await restore(t, t.ops.map((op) => (op.off === null ? null : { type: op.type, value: op.off })));
+        for (const op of t.ops) await write(op, op.off);
       }
     },
   };

@@ -11,6 +11,15 @@ const SOURCES = {
     url: 'https://www.xilly.net/blog/nvidia-gpu-overclock-undervolt-guide' },
   ocGuide2: { title: 'FPSHeaven: overclock y undervolt de GPU NVIDIA',
     url: 'https://fpsheaven.com/blogs/news/nvidia-gpu-overclocking-and-undervolting-guide' },
+  ocStability: { title: 'Overclockers.com: cómo comprobar la estabilidad',
+    url: 'https://www.overclockers.com/forums/threads/guidelines-for-thorough-stability-testing.335813/' },
+  ocNet: { title: 'Overclock.net: ¿es estable mi overclock de GPU?',
+    url: 'https://www.overclock.net/threads/how-do-i-know-if-my-gpu-overclock-is-stable.1183515/' },
+  hwbot: { title: 'HWBot: récords y frecuencias de la RTX 3050',
+    url: 'https://hwbot.org/hardware/videocard/geforce_rtx_3050_ga106/' },
+  ocinside: { title: 'OCinside.de: portal de overclocking', url: 'https://www.ocinside.de/' },
+  ramGuide: { title: 'Overclockers.com: guía de RAM DDR4',
+    url: 'https://www.overclockers.com/forums/threads/ddr4-ram-overclocking-101-guide.785102/' },
   nvml: { title: 'NVIDIA: referencia oficial de NVML',
     url: 'https://docs.nvidia.com/deploy/nvml-api/latest/api/group__nvmlDeviceCommands.html' },
 };
@@ -22,7 +31,7 @@ const WINDOWS_PROFILES = [
     sources: ['windowsGuide', 'gearRank'] },
   { id: 'gaming', name: 'Gaming', icon: '🎮', gpu: 'gaming',
     desc: 'Prioriza el rendimiento en juegos. Consume más.',
-    tweaks: ['game-mode', 'game-dvr', 'hags', 'power-high', 'mouse-accel'],
+    tweaks: ['game-mode', 'game-dvr', 'windowed-games', 'hags', 'power-high', 'mouse-accel'],
     sources: ['microsoft', 'windowsGuide', 'gearRank'] },
   { id: 'quiet', name: 'Ligero y silencioso', icon: '🌙', gpu: 'quiet',
     desc: 'Menos efectos y menos calor.',
@@ -48,7 +57,7 @@ function gpuSettings(profileId, info) {
   if (!p) throw new Error('Perfil desconocido');
   let powerW = null;
   if (info.power) powerW = p.powerPct === 'max' ? info.power.max : Math.round(info.power.def * p.powerPct);
-  return { powerW, coreOffset: p.coreOffset, memOffset: p.memOffset, fanPct: 'auto' };
+  return { powerW, coreOffset: p.coreOffset, memOffset: p.memOffset, clockCap: 'none', fanPct: 'auto' };
 }
 
 module.exports = { SOURCES, WINDOWS_PROFILES, GPU_PROFILES, gpuSettings };

@@ -35,6 +35,7 @@ const stat = (title, value, detail) =>
 const gb = (bytes) => (bytes / 1024 ** 3).toFixed(1);
 
 const views = {
+  clean: () => cleanView(),
   measure: () => measureView(),
   async home() {
     state = await api.state();
@@ -46,33 +47,32 @@ const views = {
     fill(g);
     timer = setInterval(() => guard(async () => fill(await api.gpuInfo())), 3000);
 
-    const size = h('p', { className: 'muted', textContent: 'Archivos temporales de más de 24 horas.' });
-    const clean = button('Limpiar', async () => {
-      const found = await api.tempScan();
-      if (!found.files) return toast('No hay temporales antiguos.');
-      if (!confirm(`Se borrarán ${found.files} archivos (${(found.bytes / 1024 ** 2).toFixed(0)} MB) de la carpeta temporal. No se pueden recuperar. ¿Continuar?`)) return;
-      const done = await api.tempClean();
-      toast(`Borrados ${done.files} archivos. Los que estaban en uso se han conservado.`);
-    });
+    const health = h('div', { className: 'grid' }, h('p', { className: 'muted', textContent: 'Revisando memoria y errores…' }));
+    api.health().then((data) => health.replaceChildren(...healthCards(data)))
+      .catch(() => health.replaceChildren(h('p', { className: 'muted', textContent: 'No se pudo revisar el equipo.' })));
 
     return [
       h('div', { className: 'grid' },
         temp,
         stat('Memoria', `${gb(state.ramTotal - state.ramFree)} GB`, `en uso de ${gb(state.ramTotal)} GB`),
         stat('Procesador', state.cpu.split(' with ')[0], 'Tu CPU')),
+      h('h2', { textContent: 'Salud del equipo' }),
+      health,
       h('h2', { textContent: 'Accesos rápidos' }),
       h('div', { className: 'grid' },
-        h('div', { className: 'card' }, h('h3', { textContent: 'Liberar espacio' }), size, clean),
-        h('div', { className: 'card' }, h('h3', { textContent: 'Apps de inicio' }),
-          h('p', { className: 'muted', textContent: 'Quita programas que ralentizan el arranque.' }),
-          button('Abrir ajustes de Windows', () => api.open('startup'), 'ghost'))),
+        h('div', { className: 'card' }, h('h3', { textContent: 'Liberar espacio y arranque' }),
+          h('p', { className: 'muted', textContent: 'Limpia cachés y decide qué se abre con Windows.' }),
+          button('Ir a Limpiar', () => show('clean'))),
+        h('div', { className: 'card' }, h('h3', { textContent: '¿Es estable tu gráfica?' }),
+          h('p', { className: 'muted', textContent: 'Prueba de carga que busca fallos.' }),
+          button('Ir a Medir', () => show('measure'), 'ghost'))),
     ];
   },
 
   async optimize() {
     const list = await api.tweaks();
     const categories = [...new Set(list.map((t) => t.category))];
-    return categories.flatMap((category) => [
+    return [await gamesSection(), categories.flatMap((category) => [
       h('h2', { textContent: category }),
       h('div', { className: 'card' }, list.filter((t) => t.category === category).map((t) => {
         const locked = t.admin && !state.isAdmin;
@@ -93,7 +93,7 @@ const views = {
             h('p', { className: 'muted', textContent: t.desc + (locked ? ' Requiere administrador.' : '') })),
           box);
       })),
-    ]);
+    ])];
   },
 
   async profiles() {
@@ -148,8 +148,10 @@ const views = {
       let fanPct = null;
       if (manual.checked) fanPct = Number(inputs.fanPct.value);
       else if (info.manualFan) fanPct = 'auto';
+      let clockCap = value('clockCap');
+      if (clockCap !== null && clockCap >= info.maxCoreClock) clockCap = 'none';
       await api.gpuApply({ powerW: value('powerW'), coreOffset: value('coreOffset'),
-        memOffset: value('memOffset'), fanPct });
+        memOffset: value('memOffset'), clockCap, fanPct });
       toast('Cambios aplicados. Si ves fallos gráficos o cuelgues, pulsa "Volver a fábrica".');
       await show('gpu');
     });
@@ -170,7 +172,10 @@ const views = {
         info.power && slider('powerW', 'Límite de potencia', info.power.value, info.power.min, info.power.max, 'W'),
         info.core && slider('coreOffset', 'Offset de núcleo', info.core.value, info.core.min, info.core.max, 'MHz'),
         info.mem && slider('memOffset', 'Offset de memoria', info.mem.value, info.mem.min, info.mem.max, 'MHz'),
+        info.maxCoreClock && slider('clockCap', 'Tope de frecuencia del núcleo', info.clockCap ?? info.maxCoreClock, info.capMin, info.maxCoreClock, 'MHz'),
+        info.maxCoreClock && h('p', { className: 'muted', textContent: 'En el máximo no hay tope. Bajarlo reduce temperatura y ruido, con algo menos de FPS.' }),
         fan, apply, reset),
+      await gpuExtras(info, inputs, manual, locked),
       h('h2', { textContent: 'Configuraciones recomendadas' }),
       h('div', { className: 'grid' }, presets.map((p) => {
         const use = button('Usar', async () => {
@@ -186,7 +191,7 @@ const views = {
           use);
       })),
       h('p', { className: 'muted', textContent: 'Puntos de partida conservadores, no probados en tu tarjeta concreta. Método y referencias:' }),
-      ['ocGuide', 'ocGuide2', 'nvml'].map((s) => button(sources[s].title, () => api.open(s), 'link')),
+      ['ocGuide', 'ocGuide2', 'ocStability', 'ocNet', 'hwbot', 'ocinside', 'nvml'].map((s) => button(sources[s].title, () => api.open(s), 'link')),
     ];
   },
 };
@@ -210,7 +215,6 @@ async function show(name) {
 guard(async () => {
   state = await api.state();
   document.getElementById('hello').textContent = `Hola, ${state.user}`;
-  document.getElementById('avatar').textContent = state.user[0].toUpperCase();
   const admin = document.getElementById('admin');
   admin.hidden = state.isAdmin;
   admin.onclick = () => guard(() => api.elevate());

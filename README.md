@@ -10,6 +10,15 @@ sencilla de estilo banca móvil.
 - **Perfiles:** Equilibrado, Gaming y Ligero, con enlaces a sus fuentes.
 - **Gráfica:** límite de potencia, offsets de núcleo y memoria, ventilador y perfiles.
 - **Medir:** pruebas de rendimiento que comparan los planes y restauran tus ajustes al terminar.
+- **Juegos:** fuerza cada juego a usar la gráfica dedicada y activa las optimizaciones en ventana.
+- **Limpiar:** temporales, caché de sombreadores, miniaturas, papelera y apps de inicio.
+- **Salud:** velocidad de la RAM, errores de hardware y reinicios del driver.
+- **Gráfica avanzada:** tope de frecuencia, curva de ventilador, monitor en vivo y perfiles propios.
+- **Estabilidad:** prueba de carga que busca fallos gráficos.
+
+## Ejecutable
+`npm install` y `npm run dist` generan `dist/Impulso-<versión>.exe` (portable, sin firmar:
+Windows SmartScreen puede avisar la primera vez). La ruta del proyecto debe ser corta.
 
 ## Cómo usarla
 1. Instala [Node.js](https://nodejs.org) 22 o superior.

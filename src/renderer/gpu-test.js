@@ -139,5 +139,29 @@
     return { times, vram: gbps };
   }
 
-  window.gpuTest = { calibrate, run };
+  // Dibuja siempre lo mismo y compara: un píxel distinto delata inestabilidad (artefactos).
+  let reference = null;
+  const SIDE = 128;
+  async function stability({ steps, seconds, restart }) {
+    if (!ctx) init();
+    if (restart) reference = null;
+    reference ||= new Map();
+    const buffer = new Uint8Array(SIDE * SIDE * 4);
+    let errors = 0;
+    let frames = 0;
+    const start = performance.now();
+    while (performance.now() - start < seconds * 1000) {
+      const seed = frames % 4;
+      frame(steps, seed);
+      ctx.gl.readPixels((WIDTH - SIDE) / 2, (HEIGHT - SIDE) / 2, SIDE, SIDE, ctx.gl.RGBA, ctx.gl.UNSIGNED_BYTE, buffer);
+      const expected = reference.get(seed);
+      if (!expected) reference.set(seed, buffer.slice());
+      else if (buffer.some((v, i) => v !== expected[i])) errors += 1;
+      frames += 1;
+      await pause();
+    }
+    return { errors, frames };
+  }
+
+  window.gpuTest = { calibrate, run, stability };
 })();
