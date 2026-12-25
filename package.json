@@ -1,12 +1,14 @@
 {
   "name": "impulso-win11",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Optimiza Windows 11 y ajusta tu gráfica NVIDIA con una interfaz sencilla.",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
     "test": "node --test test/*.test.js",
-    "dist": "electron-builder --win portable"
+    "dist": "electron-builder --win portable",
+    "presentmon": "node tools/get-presentmon.js",
+    "predist": "node tools/get-presentmon.js"
   },
   "license": "MIT",
   "dependencies": {
@@ -39,6 +41,12 @@
     },
     "portable": {
       "artifactName": "Impulso-${version}.exe"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "vendor/presentmon",
+        "to": "presentmon"
+      }
+    ]
   }
 }

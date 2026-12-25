@@ -11,6 +11,7 @@ const { createGpu } = require('./core/gpu');
 const { createNvmlDriver } = require('./core/nvml');
 const { SOURCES, WINDOWS_PROFILES, GPU_PROFILES, gpuSettings } = require('./core/profiles');
 const { createMeasure } = require('./measure');
+const { createCapture } = require('./capture');
 const { createGames } = require('./core/games');
 const { createStartup } = require('./core/startup');
 const { createCleanup } = require('./core/cleanup');
@@ -28,6 +29,7 @@ let cleanup;
 let mine;
 let curve = null;
 let measure;
+let capture;
 let gpu;
 let engine;
 let isAdmin = false;
@@ -96,6 +98,14 @@ function followCurve() {
 }
 
 const actions = {
+  captureProcesses: () => capture.processes(),
+  captureStart(pid, label) {
+    if (measure.status().running) throw new Error('Hay una medición en curso');
+    return capture.start(Number(pid), label);
+  },
+  captureCancel: () => capture.cancel(),
+  captureStatus: () => capture.status(),
+  captureRemove: (id) => capture.remove(Number(id)),
   health: () => readHealth(),
   gamesList: () => games.list(),
   async gamesAdd() {
@@ -121,8 +131,14 @@ const actions = {
     followCurve();
   },
   curveGet: () => curve,
-  stability: (minutes) => measure.stability(minutes),
-  benchStart: (kind, mode) => measure.start(kind, mode),
+  stability(minutes) {
+    if (capture.status().phase) throw new Error('Hay una captura de juego en curso');
+    return measure.stability(minutes);
+  },
+  benchStart(kind, mode) {
+    if (capture.status().phase) throw new Error('Hay una captura de juego en curso');
+    return measure.start(kind, mode);
+  },
   benchCancel: () => measure.cancel(),
   benchStatus: () => measure.status(),
   async benchExport() {
@@ -225,6 +241,12 @@ app.whenReady().then(async () => {
   cleanup = createCleanup();
   mine = createMyProfiles(makeStore('mis-perfiles.json', []));
   setInterval(followCurve, 2000);
+  capture = createCapture({
+    exeDir: app.isPackaged ? path.join(process.resourcesPath, 'presentmon') : path.join(app.getAppPath(), 'vendor', 'presentmon'),
+    isAdmin: () => isAdmin,
+    file: path.join(app.getPath('userData'), 'capturas.json'),
+    notify: () => { if (win && !win.isDestroyed()) win.webContents.send('bench-progress', null); },
+  });
   measure = createMeasure({ gpu, engine, isAdmin: () => isAdmin,
     file: path.join(app.getPath('userData'), 'medidas.json'), window: () => win });
   for (const [name, action] of Object.entries(actions)) {

@@ -68,6 +68,7 @@ async function measureView() {
     try { await run; } finally { await show('measure'); }
   };
   return [
+    await captureSection(),
     h('h2', { textContent: 'Pruebas de rendimiento' }),
     h('div', { className: 'grid' },
       card('Medir ahora', 'Mide la gráfica tal como está, sin cambiar nada.',
@@ -98,3 +99,55 @@ async function measureView() {
 window.impulso.onProgress(() => {
   if (document.querySelector('nav [data-view=measure]').hasAttribute('aria-current')) show('measure');
 });
+
+const CAPTURE_METRICS = [['fps', 'FPS medio'], ['low1', '1 % bajo'], ['low01', '0,1 % bajo'], ['stutters', 'Tirones']];
+let captureChoice = { pid: null, label: '' };
+
+async function captureSection() {
+  const { phase, history } = await api.captureStatus();
+  const title = h('h2', { textContent: 'Medir en tu juego' });
+  if (phase) {
+    return [title, h('div', { className: 'card' },
+      h('h3', { textContent: phase.waiting ? `Vuelve a tu juego: empieza en ${phase.waiting} s` : `Grabando ${phase.recording} segundos…` }),
+      h('p', { className: 'muted', textContent: 'Juega la misma escena en cada captura para poder comparar.' }),
+      button('Cancelar', () => api.captureCancel(), 'ghost'))];
+  }
+
+  const games = await api.captureProcesses();
+  const select = h('select', { ariaLabel: 'Juego abierto' },
+    games.map((g) => h('option', { value: String(g.pid), textContent: `${g.title.slice(0, 50)} (${g.name})` })));
+  if (games.some((g) => g.pid === captureChoice.pid)) select.value = String(captureChoice.pid);
+  const name = h('input', { type: 'text', placeholder: 'Nombre: antes, Gaming…', maxLength: 30,
+    value: captureChoice.label, ariaLabel: 'Nombre de la captura' });
+  const go = button('Capturar 60 s', async () => {
+    captureChoice = { pid: Number(select.value), label: name.value };
+    const result = await api.captureStart(captureChoice.pid, captureChoice.label);
+    if (result) toast(`Captura lista: ${result.fps.toFixed(0)} FPS de media.`);
+    await show('measure');
+  });
+  go.disabled = !state.isAdmin || !games.length;
+
+  // La captura más antigua es la referencia.
+  const base = history.at(-1);
+  const change = (c, key) => {
+    if (c === base || !base[key] || key === 'stutters') return '';
+    const diff = ((c[key] - base[key]) / base[key]) * 100;
+    return ` (${diff > 0 ? '+' : ''}${diff.toFixed(1)} %)`;
+  };
+  return [title,
+    h('div', { className: 'card' },
+      h('p', { className: 'muted', textContent: state.isAdmin
+        ? 'Abre el juego, elígelo aquí y pulsa Capturar. Tendrás 15 segundos para volver a él.'
+        : 'Requiere abrir Impulso como administrador.' }),
+      select, name, go,
+      button('Actualizar lista', () => show('measure'), 'ghost')),
+    history.length > 0 && h('div', { className: 'card' },
+      h('table', {},
+        h('thead', {}, h('tr', {}, h('th', { textContent: 'Captura' }),
+          CAPTURE_METRICS.map(([, label]) => h('th', { textContent: label })), h('th'))),
+        h('tbody', {}, history.map((c) => h('tr', {},
+          h('td', { textContent: `${c.label} · ${new Date(c.date).toLocaleTimeString('es')}${c === base ? ' (referencia)' : ''}` }),
+          CAPTURE_METRICS.map(([key]) => h('td', { textContent: `${c[key].toFixed(0)}${change(c, key)}` })),
+          h('td', {}, button('Borrar', async () => { await api.captureRemove(c.id); await show('measure'); }, 'link')))))),
+      h('p', { className: 'muted', textContent: 'Diferencias menores del 3 % suelen ser variación normal entre partidas.' }))];
+}

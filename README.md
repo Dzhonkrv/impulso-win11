@@ -15,6 +15,8 @@ sencilla de estilo banca móvil.
 - **Salud:** velocidad de la RAM, errores de hardware y reinicios del driver.
 - **Gráfica avanzada:** tope de frecuencia, curva de ventilador, monitor en vivo y perfiles propios.
 - **Estabilidad:** prueba de carga que busca fallos gráficos.
+- **Medir en tu juego:** FPS, 1 % y 0,1 % bajo y tirones con [PresentMon](https://github.com/GameTechDev/PresentMon)
+  (Intel, licencia MIT). Desde el código fuente, descárgalo antes con `npm run presentmon`.
 
 ## Ejecutable
 `npm install` y `npm run dist` generan `dist/Impulso-<versión>.exe` (portable, sin firmar:

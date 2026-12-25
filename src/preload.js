@@ -5,6 +5,7 @@ const names = ['state', 'gpuInfo', 'tweaks', 'setTweak', 'profiles', 'applyProfi
   'gpuProfile', 'gpuReset', 'open', 'elevate', 'health', 'gamesList', 'gamesAdd', 'gamesRemove',
   'startupList', 'startupSet', 'cleanList', 'cleanRun', 'myList', 'mySave', 'myRemove', 'myApply',
   'curveSet', 'curveGet', 'stability',
+  'captureProcesses', 'captureStart', 'captureCancel', 'captureStatus', 'captureRemove',
   'benchStart', 'benchCancel', 'benchStatus', 'benchExport'];
 
 const api = Object.fromEntries(names.map((name) => [
